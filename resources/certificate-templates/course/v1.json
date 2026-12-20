@@ -1,0 +1,77 @@
+{
+  "title": "Course Certificate",
+  "background": "images/templates/course-certificate-blank.jpg",
+  "settings": [
+    {"key": "institute_name", "label": "Institute Name", "type": "text", "legacy_key": "institute_name"},
+    {"key": "institute_code", "label": "Institute Code", "type": "text", "legacy_key": "institute_code"},
+    {"key": "institute_reg_no", "label": "Institute Registration", "type": "text", "legacy_key": "institute_reg_no"},
+    {"key": "license_no", "label": "License Number", "type": "text", "legacy_key": "license_no"},
+    {"key": "qr_code", "label": "QR Code", "type": "image", "legacy_key": "qr_code"},
+    {"key": "chief_sign", "label": "Chief Sign", "type": "image", "legacy_key": "chief_sign"},
+    {"key": "manager_sign", "label": "Manager Sign", "type": "image", "legacy_key": "manager_sign"}
+  ],
+  "form": {
+    "sections": [
+      {
+        "title": "Student Information",
+        "autofill": "student",
+        "fields": [
+          {"name": "student_name", "label": "Student Name", "type": "text", "source": "student.full_name"},
+          {"name": "father_name", "label": "Father's Name", "type": "text", "source": "student.father_name"},
+          {"name": "mother_name", "label": "Mother's Name", "type": "text", "source": "student.mother_name"}
+        ]
+      },
+      {
+        "title": "Session Information",
+        "autofill": "session",
+        "fields": [
+          {"name": "course_name", "label": "Course", "type": "text", "source": "session.course_name"},
+          {"name": "session_start", "label": "Session Start", "type": "date", "source": "session.session_start"},
+          {"name": "session_end", "label": "Session End", "type": "date", "source": "session.session_end"},
+          {"name": "institute_name", "label": "Institute", "type": "text", "source": "session.institute_name"},
+          {"name": "institute_code", "label": "Institute Code", "type": "text", "source": "session.institute_code"}
+        ]
+      },
+      {
+        "title": "Course Certificate Details",
+        "fields": [
+          {"name": "serial_no", "label": "Serial Number", "type": "text"},
+          {"name": "roll_no", "label": "Roll Number", "type": "text"},
+          {"name": "reg_no", "label": "Registration Number", "type": "text"},
+          {"name": "issue_date", "label": "Issue Date", "type": "date"},
+          {"name": "grade", "label": "Grade", "type": "text"},
+          {"name": "recommendation", "label": "Recommendation", "type": "text"}
+        ]
+      }
+    ]
+  },
+  "pdf": {
+    "page": {"size": "A4", "orientation": "L"},
+    "font": "bold-italic",
+    "font_size": 45,
+    "color": "#131516",
+    "date_format": "d-m-Y",
+    "texts": [
+      {"value": "settings.institute_reg_no", "x": 1650, "y": 890, "font": "bold"},
+      {"value": "data.serial_no", "x": 2670, "y": 930, "max_width": 440},
+      {"value": "data.roll_no", "x": 2670, "y": 1010, "max_width": 440},
+      {"value": "data.reg_no", "x": 2670, "y": 1090, "max_width": 440},
+      {"value": "data.issue_date", "x": 2670, "y": 1170, "format": "date", "max_width": 440},
+      {"value": "data.student_name", "x": 1200, "y": 1260, "max_width": 1820},
+      {"value": "data.father_name", "x": 800, "y": 1350, "max_width": 2220},
+      {"value": "data.mother_name", "x": 800, "y": 1450, "max_width": 2220},
+      {"value": "data.course_name", "x": 1150, "y": 1550, "max_width": 1870},
+      {"value": ["data.institute_name", "settings.institute_name"], "x": 700, "y": 1640, "max_width": 1480},
+      {"value": ["data.institute_code", "settings.institute_code"], "x": 2570, "y": 1645, "max_width": 480},
+      {"value": "data.session_start", "x": 520, "y": 1750, "format": "date", "max_width": 330},
+      {"value": "data.session_end", "x": 950, "y": 1750, "format": "date", "max_width": 380},
+      {"value": "data.grade", "x": 1900, "y": 1745, "wrap": "(%s)", "max_width": 280},
+      {"value": "data.recommendation", "x": 2670, "y": 1750, "max_width": 380}
+    ],
+    "images": [
+      {"value": "settings.qr_code", "x": 320, "y": 830, "w": 300, "h": 300},
+      {"value": "settings.chief_sign", "x": 200, "y": 1878, "w": 800, "h": 200},
+      {"value": "settings.manager_sign", "x": 2240, "y": 1878, "w": 800, "h": 200}
+    ]
+  }
+}

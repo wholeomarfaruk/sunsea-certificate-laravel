@@ -1,0 +1,81 @@
+{
+  "title": "Welder Qualification Certificate",
+  "background": "images/templates/welder-certificate-blank.png",
+  "settings": [
+    {"key": "institute_name", "label": "Header: Institute Name", "type": "text"},
+    {"key": "approval_text", "label": "Header: Approval Line", "type": "text"},
+    {"key": "validity", "label": "Default Validity", "type": "text"},
+    {"key": "logo_1", "label": "Logo 1", "type": "image"},
+    {"key": "logo_2", "label": "Logo 2", "type": "image"},
+    {"key": "qr_code", "label": "QR Code", "type": "image"},
+    {"key": "author_signature", "label": "Left Signature (Welding Inspector)", "type": "image"},
+    {"key": "author_expiry", "label": "Left Signer Expire Date", "type": "text"},
+    {"key": "second_signature", "label": "Right Signature (NDT Inspector)", "type": "image"},
+    {"key": "second_expiry", "label": "Right Signer Expire Date", "type": "text"},
+    {"key": "seal", "label": "Seal", "type": "image"}
+  ],
+  "form": {
+    "sections": [
+      {
+        "title": "Welder Information",
+        "autofill": "student",
+        "fields": [
+          {"name": "welder_name", "label": "Welder Name", "type": "text", "source": "student.full_name"},
+          {"name": "dob", "label": "Date of Birth", "type": "date", "source": "student.dob"},
+          {"name": "passport_number", "label": "Passport Number", "type": "text", "source": "student.passport_number"},
+          {"name": "welder_photo", "label": "Welder Photo", "type": "file", "source": "student.photo"}
+        ]
+      },
+      {
+        "title": "Welder Certificate Details",
+        "fields": [
+          {"name": "certificate_number", "label": "Certificate Number", "type": "text"},
+          {"name": "test_date", "label": "Date of Test", "type": "date"},
+          {"name": "welder_id_no", "label": "Welder ID No.", "type": "text"},
+          {"name": "wps_reference", "label": "WPS Reference", "type": "text"},
+          {"name": "test_coupon", "label": "Test Coupon", "type": "text"},
+          {"name": "board_preparation", "label": "Switch of Board Preparation", "type": "textarea"},
+          {"name": "validity", "label": "Validity (blank = template default)", "type": "text"},
+          {"name": "visual_inspection", "label": "Visual Inspection by CWI", "type": "text"},
+          {"name": "radiography_test", "label": "Radiography Test", "type": "text"}
+        ]
+      }
+    ]
+  },
+  "pdf": {
+    "page": {"size": "A4", "orientation": "P"},
+    "font": "sans",
+    "font_size": 27,
+    "color": "#111111",
+    "date_format": "d-m-Y",
+    "texts": [
+      {"value": "settings.institute_name", "x": 1165, "y": 135, "text": "SUNSEA TECHNICAL TRAINING CENTRE", "font": "sans-bold", "size": 30, "color": "#F07C22", "align": "center", "max_width": 1040},
+      {"value": [], "x": 1165, "y": 215, "text": "Welder Qualification Test", "font": "sans-bold", "size": 28, "align": "center", "max_width": 1040},
+      {"value": [], "x": 1165, "y": 300, "text": "Certificate", "font": "serif-bold", "size": 38, "align": "center", "max_width": 1040},
+      {"value": "settings.approval_text", "x": 1165, "y": 375, "text": "Approved by National Skills Development Authority, Bangladesh", "size": 16, "align": "center", "max_width": 1040},
+      {"value": "data.certificate_number", "x": 2227, "y": 245, "size": 22, "align": "center", "max_width": 390},
+      {"value": "data.test_date", "x": 2227, "y": 385, "size": 22, "align": "center", "max_width": 390, "format": "date"},
+      {"value": "data.welder_name", "x": 515, "y": 537, "max_width": 480},
+      {"value": "data.dob", "x": 515, "y": 601, "format": "date", "date_format": "d-M-Y", "max_width": 480},
+      {"value": "data.wps_reference", "x": 515, "y": 666, "max_width": 480},
+      {"value": "data.welder_id_no", "x": 1560, "y": 537, "max_width": 440},
+      {"value": "data.passport_number", "x": 1560, "y": 601, "max_width": 440},
+      {"value": "data.test_coupon", "x": 1560, "y": 666, "max_width": 440},
+      {"value": "data.board_preparation", "x": 1237, "y": 2305, "align": "center", "max_width": 2300, "line_height": 46},
+      {"value": ["data.validity", "settings.validity"], "x": 215, "y": 2411, "text": "6 Months (Renewable under the conditions of ASME SEC. IX. QW-322)", "font": "sans-bold", "max_width": 2200, "size": 25},
+      {"value": "data.visual_inspection", "x": 990, "y": 2610, "align": "center", "color": "#2E7D32", "max_width": 620, "size": 30},
+      {"value": "data.radiography_test", "x": 990, "y": 2803, "align": "center", "color": "#2E7D32", "max_width": 620, "size": 30},
+      {"value": "settings.author_expiry", "x": 400, "y": 3445, "size": 21, "max_width": 300},
+      {"value": "settings.second_expiry", "x": 2208, "y": 3445, "size": 21, "max_width": 220}
+    ],
+    "images": [
+      {"value": "settings.logo_1", "x": 60, "y": 70, "w": 270, "h": 320},
+      {"value": "settings.logo_2", "x": 345, "y": 70, "w": 290, "h": 320},
+      {"value": "settings.qr_code", "x": 1705, "y": 70, "w": 300, "h": 300},
+      {"value": "data.welder_photo", "x": 2028, "y": 431, "w": 399, "h": 307, "fit": "contain"},
+      {"value": "settings.author_signature", "x": 66, "y": 3065, "w": 500, "h": 240},
+      {"value": "settings.seal", "x": 1080, "y": 3060, "w": 320, "h": 320},
+      {"value": "settings.second_signature", "x": 1866, "y": 3065, "w": 500, "h": 240}
+    ]
+  }
+}
