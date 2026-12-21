@@ -67,7 +67,9 @@
   .vp-validity { margin-top: 10px !important; font-size: 14px; color: #1f2937; }
   .vp-validity strong { color: #0f172a; }
   .vp-kv .h { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; background: #f1f5f9; color: #0f172a; font-weight: 600; font-size: 14px; }
-  .vp-badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #dcfce7; color: #15803d; }
+  .vp-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 3px; border-radius: 999px; background: linear-gradient(135deg, #22c55e, #15803d); color: #fff; font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; line-height: 1; box-shadow: 0 2px 6px rgba(21, 128, 61, .3), inset 0 1px 0 rgba(255, 255, 255, .25); }
+  .vp-badge i { width: 18px; height: 18px; border-radius: 50%; background: #fff; display: inline-flex; align-items: center; justify-content: center; }
+  .vp-badge svg { width: 11px; height: 11px; }
 
   .vp-marks { width: 100%; border-collapse: collapse; text-align: center; font-size: 14px; border: 1px solid #e5e7eb; }
   .vp-marks th { background: #eff6ff; color: #1e3a8a; font-weight: 600; font-size: 12px; padding: 8px 6px; border: 1px solid #e5e7eb; }
@@ -259,7 +261,7 @@
             @foreach ($sections as $heading => $rows)
               <div class="h">
                 <span>{{ $heading }}</span>
-                @if ($badges[$heading] ?? null)<span class="vp-badge">&#10003; {{ $badges[$heading] }}</span>@endif
+                @if ($badges[$heading] ?? null)<span class="vp-badge"><i><svg viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>{{ $badges[$heading] }}</span>@endif
               </div>
               @foreach ($rows as $i => [$key, $value])
                 {{-- A last row on its own takes the full width. --}}
