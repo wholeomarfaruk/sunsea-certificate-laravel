@@ -64,7 +64,10 @@
   .vp-kv .k { font-weight: 700; color: #0f172a; background: #eff6ff; }
   .vp-kv .v { color: #1f2937; }
   .vp-kv .v.full { grid-column: span 3; }
-  .vp-kv .h { grid-column: 1 / -1; background: #1d4ed8; color: #fff; font-weight: 600; font-size: 12.5px; letter-spacing: .6px; text-transform: uppercase; }
+  .vp-validity { margin-top: 10px !important; font-size: 14px; color: #1f2937; }
+  .vp-validity strong { color: #0f172a; }
+  .vp-kv .h { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; background: #f1f5f9; color: #0f172a; font-weight: 600; font-size: 14px; }
+  .vp-badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #dcfce7; color: #15803d; }
 
   .vp-marks { width: 100%; border-collapse: collapse; text-align: center; font-size: 14px; border: 1px solid #e5e7eb; }
   .vp-marks th { background: #eff6ff; color: #1e3a8a; font-weight: 600; font-size: 12px; padding: 8px 6px; border: 1px solid #e5e7eb; }
@@ -193,11 +196,13 @@
           $centre = ($certificate?->field('institute_name') ?: $institute?->name)
               . (($code = $certificate?->field('institute_code') ?: $institute?->code) ? " (Centre code: {$code})" : '');
 
+          $badges = [];
           if ($isWelder) {
               $dob = $certificate->field('dob') ?: $profile?->date_of_birth;
               try { $dob = $dob ? \Illuminate\Support\Carbon::parse($dob)->format('d-M-Y') : null; } catch (\Throwable) {}
 
-              $sections = ['Welder details' => [
+              $badges = ['Certificate details' => $certificate->status->label()];
+              $sections = ['Certificate details' => [
                   ['Welder Name', $certificate->field('welder_name') ?: $student?->name()],
                   ['Welder ID No', $certificate->field('welder_id_no')],
                   ['Date of Birth', $dob],
@@ -231,7 +236,8 @@
           }
 
           foreach ($isWelder ? [] : $certificates as $cert) {
-              $sections[$cert->type->label() . ' — ' . $cert->status->label()] = $cert->type === $T::WELDER
+              $badges[$cert->type->label()] = $cert->status->label();
+              $sections[$cert->type->label()] = $cert->type === $T::WELDER
                   ? [
                       ['Certificate No', $cert->field('certificate_number')],
                       ['Date of Test', $date($cert->field('test_date'))],
@@ -251,13 +257,19 @@
         <div class="vp-section">
           <div class="vp-kv">
             @foreach ($sections as $heading => $rows)
-              <div class="h">{{ $heading }}</div>
+              <div class="h">
+                <span>{{ $heading }}</span>
+                @if ($badges[$heading] ?? null)<span class="vp-badge">&#10003; {{ $badges[$heading] }}</span>@endif
+              </div>
               @foreach ($rows as $i => [$key, $value])
                 {{-- A last row on its own takes the full width. --}}
                 <div class="k">{{ $key }}:</div><div class="v {{ $loop->last && count($rows) % 2 ? 'full' : '' }}">{{ $dash($value) }}</div>
               @endforeach
             @endforeach
           </div>
+          @if ($isWelder && ($validity = $certificate->field('validity') ?: $certificate->template?->setting('validity')))
+            <p class="vp-validity"><strong>Validity:</strong> {{ $validity }}</p>
+          @endif
         </div>
 
         {{-- Only the test certificate carries marks. --}}
