@@ -32,16 +32,20 @@
   .vp-inner { position: relative; z-index: 1; padding: 28px 36px 24px; }
 
   .vp-head { display: grid; grid-template-columns: 90px 1fr 90px; align-items: center; gap: 16px; padding-bottom: 18px; border-bottom: 2px solid #e5e7eb; }
-  .vp-head > div { display: flex; align-items: center; justify-content: center; height: 90px; }
+  .vp-logo { display: flex; align-items: center; justify-content: center; height: 90px; }
   .vp-head img { max-width: 90px; max-height: 90px; width: auto; height: auto; }
-  .vp-head-text { text-align: center; }
-  .vp-head-text h1 { font-size: 22px; font-weight: 700; letter-spacing: .5px; color: #0f172a; margin: 0 0 4px; text-transform: uppercase; }
-  .vp-head-text p { font-size: 12.5px; color: #475569; }
+  .vp-head-text { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .vp-head-text h1 { font-family: "Poppins", sans-serif; line-height: 1.3; font-size: 22px; font-weight: 700; letter-spacing: .5px; color: #0f172a; margin: 0 0 4px; text-transform: uppercase; }
+  .vp-head-text p { font-family: "Poppins", sans-serif; font-size: 12.5px; line-height: 1.5; color: #475569; }
 
   .vp-status { display: flex; align-items: center; gap: 16px; margin: 22px 0; padding: 16px 20px; border-radius: 14px; background: #eff6ff; border: 1px solid #bfdbfe; }
   .vp-tick { flex-shrink: 0; width: 60px; height: 60px; border-radius: 50%; background: #1d4ed8; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 6px #dbeafe; }
   .vp-tick svg { width: 34px; height: 34px; }
-  .vp-status h2 { font-size: 21px; font-weight: 700; color: #1d4ed8; margin: 0 0 2px; }
+  .vp-status-text { flex: 1; min-width: 0; }
+  .vp-photo-box { flex-shrink: 0; padding-right: 16px; border-right: 1px solid #bfdbfe; }
+  .vp-verified { flex-shrink: 0; width: 64px; height: 64px; }
+  .vp-verified svg { width: 100%; height: 100%; display: block; }
+  .vp-status h2 { font-size: 21px; font-weight: 700; color: #1877F2; margin: 0 0 2px; }
   .vp-status p { font-size: 13px; color: #334155; }
   .vp-status.is-failed { background: #fef2f2; border-color: #fecaca; }
   .vp-status.is-failed .vp-tick { background: #dc2626; box-shadow: 0 0 0 6px #fee2e2; }
@@ -51,8 +55,7 @@
   .vp-section-title { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: #1d4ed8; margin: 0 0 10px; }
   .vp-section-title::after { content: ""; flex: 1; height: 1px; background: #e5e7eb; }
 
-  .vp-student { display: grid; grid-template-columns: 1fr 130px; gap: 20px; align-items: start; }
-  .vp-photo { width: 130px; height: 155px; background-size: cover; background-position: center 25%; background-repeat: no-repeat; border-radius: 10px; border: 3px solid #fff; box-shadow: 0 0 0 1px #cbd5e1; background: #f1f5f9; }
+  .vp-photo { width: 96px; height: 114px; background-color: #f1f5f9; background-size: cover; background-position: center 25%; background-repeat: no-repeat; border-radius: 10px; border: 3px solid #fff; box-shadow: 0 0 0 1px #cbd5e1; }
 
   .vp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; }
   .vp-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -82,7 +85,7 @@
     .vp { padding: 12px 8px 24px; }
     .vp-inner { padding: 18px 16px; }
     .vp-head { grid-template-columns: 56px 1fr 56px; gap: 10px; }
-    .vp-head > div { height: 56px; }
+    .vp-logo { height: 56px; }
     .vp-head img { max-width: 56px; max-height: 56px; }
     .vp-head-text h1 { font-size: 15px; }
     .vp-head-text p { font-size: 11px; }
@@ -91,8 +94,9 @@
     .vp-tick svg { width: 26px; height: 26px; }
     .vp-status h2 { font-size: 17px; }
     .vp-status p { font-size: 12px; }
-    .vp-student { grid-template-columns: 1fr; }
-    .vp-photo { order: -1; margin: 0 auto; width: 110px; height: 130px; }
+    .vp-photo-box { padding-right: 12px; }
+    .vp-photo { width: 64px; height: 76px; border-width: 2px; }
+    .vp-verified { width: 42px; height: 42px; }
     .vp-grid, .vp-grid.cols-3 { grid-template-columns: 1fr; }
     .vp-item { border-right: 0; }
     .vp-item.span-2 { grid-column: auto; }
@@ -135,7 +139,9 @@
   $course = $enrollment?->course?->name ?? $certificate?->field('course_name') ?? $certificate?->course?->name;
   $sessionStart = $enrollment?->start_date ?? $certificate?->field('session_start');
   $sessionEnd = $enrollment?->end_date ?? $certificate?->field('session_end');
-  $photo = $profile ? (($profile->avatar_id ? file_path($profile->avatar_id) : null) ?: $profile->avatarUrl()) : null;
+  // The photo on the welder certificate, else the student's profile photo.
+  $certPhoto = is_numeric($certificate?->field('welder_photo')) ? file_path($certificate->field('welder_photo')) : null;
+  $photo = $certPhoto ?: ($profile ? (($profile->avatar_id ? file_path($profile->avatar_id) : null) ?: $profile->avatarUrl()) : null);
   $instituteName = $company['institute_name'] ?: 'Sunsea Overseas Training Centre';
   $fileName = 'verification-' . \Illuminate\Support\Str::slug($student?->name() ?: 'certificate') . '.pdf';
 @endphp
@@ -165,22 +171,25 @@
     <div class="vp-inner">
       {{-- Header --}}
       <div class="vp-head">
-        <div>@if ($logos['nsda'])<img src="{{ $logos['nsda'] }}" alt="NSDA logo">@endif</div>
+        <div class="vp-logo">@if ($logos['nsda'])<img src="{{ $logos['nsda'] }}" alt="NSDA logo">@endif</div>
         <div class="vp-head-text">
           <h1>{{ $instituteName }}</h1>
           <p>{{ $certificate?->template?->setting('approval_text') ?: 'Approved by National Skills Development Authority (NSDA), Bangladesh' }}</p>
           @if ($company['license_no'])<p>Govt. License No: {{ $company['license_no'] }}</p>@endif
         </div>
-        <div>@if ($logos['sunsea'])<img src="{{ $logos['sunsea'] }}" alt="Sunsea logo">@endif</div>
+        <div class="vp-logo">@if ($logos['sunsea'])<img src="{{ $logos['sunsea'] }}" alt="Sunsea logo">@endif</div>
       </div>
 
       @if ($found)
         {{-- Verified --}}
         <div class="vp-status">
-          <div class="vp-tick">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-          </div>
-          <div>
+          @if ($photo)
+            <div class="vp-photo-box">
+              <div class="vp-photo" role="img" aria-label="Student photo" style="background-image: url('{{ $photo }}')"></div>
+            </div>
+          @endif
+          <div class="vp-verified"><svg viewBox="-1 -1 26 26" aria-hidden="true"><path fill="#1877F2" d="M12.00 1.60Q15.35 -0.52 17.20 2.99Q21.16 2.84 21.01 6.80Q24.52 8.65 22.40 12.00Q24.52 15.35 21.01 17.20Q21.16 21.16 17.20 21.01Q15.35 24.52 12.00 22.40Q8.65 24.52 6.80 21.01Q2.84 21.16 2.99 17.20Q-0.52 15.35 1.60 12.00Q-0.52 8.65 2.99 6.80Q2.84 2.84 6.80 2.99Q8.65 -0.52 12.00 1.60Z"/><path d="M7.6 12.3l3.1 3.1 5.9-6.2" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="vp-status-text">
             <h2>Verification Successful</h2>
             <p>This certificate is genuine and registered in the records of {{ $instituteName }}.</p>
           </div>
@@ -189,20 +198,17 @@
         {{-- Student --}}
         <div class="vp-section">
           <p class="vp-section-title">Student details</p>
-          <div class="vp-student">
-            <div class="vp-grid">
-              <div class="vp-item wide"><span>Full name</span><strong>{{ $certificate?->field('welder_name') ?: $certificate?->field('student_name') ?: $student?->name() }}</strong></div>
-              <div class="vp-item"><span>Father's name</span><strong>{{ $certificate?->field('father_name') ?: $student?->father_name ?: '—' }}</strong></div>
-              <div class="vp-item"><span>Mother's name</span><strong>{{ $certificate?->field('mother_name') ?: $student?->mother_name ?: '—' }}</strong></div>
-              <div class="vp-item"><span>Date of birth</span><strong>{{ $date($certificate?->field('dob') ?: $profile?->date_of_birth) ?? '—' }}</strong></div>
-              <div class="vp-item"><span>Gender</span><strong>{{ $profile?->gender ? ucfirst($profile->gender) : '—' }}</strong></div>
-              @if ($isWelder)
-                <div class="vp-item"><span>Passport no.</span><strong>{{ $passport ?: '—' }}</strong></div>
-              @else
-                <div class="vp-item"><span>Student ID</span><strong>{{ $profile?->codeFor(\App\Models\StudentProfile::PROFILE_TYPE) ?: '—' }}</strong></div>
-              @endif
-            </div>
-            @if ($photo)<div class="vp-photo" role="img" aria-label="Student photo" style="background-image: url('{{ $photo }}')"></div>@endif
+          <div class="vp-grid">
+            <div class="vp-item wide"><span>Full name</span><strong>{{ $certificate?->field('welder_name') ?: $certificate?->field('student_name') ?: $student?->name() }}</strong></div>
+            <div class="vp-item"><span>Father's name</span><strong>{{ $certificate?->field('father_name') ?: $student?->father_name ?: '—' }}</strong></div>
+            <div class="vp-item"><span>Mother's name</span><strong>{{ $certificate?->field('mother_name') ?: $student?->mother_name ?: '—' }}</strong></div>
+            <div class="vp-item"><span>Date of birth</span><strong>{{ $date($certificate?->field('dob') ?: $profile?->date_of_birth) ?? '—' }}</strong></div>
+            <div class="vp-item"><span>Gender</span><strong>{{ $profile?->gender ? ucfirst($profile->gender) : '—' }}</strong></div>
+            @if ($isWelder)
+              <div class="vp-item"><span>Passport no.</span><strong>{{ $passport ?: '—' }}</strong></div>
+            @else
+              <div class="vp-item"><span>Student ID</span><strong>{{ $profile?->codeFor(\App\Models\StudentProfile::PROFILE_TYPE) ?: '—' }}</strong></div>
+            @endif
           </div>
         </div>
 
