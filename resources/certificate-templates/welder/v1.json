@@ -35,7 +35,6 @@
           {"name": "welder_id_no", "label": "Welder ID No.", "type": "text", "source": "welder.id_no", "unique": true},
           {"name": "wps_reference", "label": "WPS Reference", "type": "text", "source": "welder.wps_reference"},
           {"name": "test_coupon", "label": "Test Coupon", "type": "text", "source": "welder.test_coupon", "unique": true},
-          {"name": "board_preparation", "label": "Switch of Board Preparation", "type": "textarea"},
           {"name": "validity", "label": "Validity (blank = template default)", "type": "text"},
           {"name": "visual_inspection", "label": "Visual Inspection by CWI", "type": "text"},
           {"name": "radiography_test", "label": "Radiography Test", "type": "text"}
