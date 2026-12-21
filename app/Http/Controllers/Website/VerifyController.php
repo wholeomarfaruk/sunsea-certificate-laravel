@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Website;
 use App\Enums\Certificate\Type;
 use App\Enums\Student\EnrollmentStatus;
 use App\Http\Controllers\Controller;
+use App\Models\CertificateTemplate;
 use App\Models\StudentCertificate;
 use App\Models\StudentEnrollment;
 use Illuminate\Http\Request;
@@ -49,6 +50,7 @@ class VerifyController extends Controller
                 ->with([
                     'student.profile',
                     'institute',
+                    'course',
                     'certificates' => fn ($q) => $certificates($q)->with(['course', 'template']),
                 ])
                 ->latest('id')
@@ -69,7 +71,27 @@ class VerifyController extends Controller
                 'license_no' => $certificate?->template?->setting('license_no'),
             ],
             'marks' => $this->marks($certificate),
+            'logos' => $this->logos($certificate),
         ]);
+    }
+
+    /**
+     * NSDA (logo_1) and Sunsea (logo_2) logos: from the certificate's
+     * template, else the welder template, else the site logo for Sunsea.
+     */
+    protected function logos(?StudentCertificate $certificate): array
+    {
+        $welder = $certificate?->type === Type::WELDER ? null : CertificateTemplate::where('type', Type::WELDER->value)->first();
+        $url = function (string $key) use ($certificate, $welder) {
+            $id = $certificate?->template?->setting($key) ?: $welder?->setting($key);
+
+            return $id ? file_path($id) : null;
+        };
+
+        return [
+            'nsda' => $url('logo_1'),
+            'sunsea' => $url('logo_2') ?: asset('frontend/images/logo.jpg'),
+        ];
     }
 
     /** Written / practical / viva, their sum, the full mark and the grade. */
