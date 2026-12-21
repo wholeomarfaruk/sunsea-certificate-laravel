@@ -62,7 +62,6 @@
       {"value": "data.welder_id_no", "x": 1560, "y": 537, "size": 29, "max_width": 440},
       {"value": "data.passport_number", "x": 1560, "y": 601, "size": 29, "max_width": 440},
       {"value": "data.test_coupon", "x": 1560, "y": 666, "size": 29, "max_width": 440},
-      {"value": "data.board_preparation", "x": 1237, "y": 2305, "align": "center", "max_width": 2300, "line_height": 46},
       {"value": ["data.validity", "settings.validity"], "x": 215, "y": 2411, "text": "6 Months (Renewable under the conditions of ASME SEC. IX. QW-322)", "font": "sans-bold", "max_width": 2200, "size": 25},
       {"value": "data.visual_inspection", "x": 990, "y": 2610, "align": "center", "color": "#2E7D32", "max_width": 620, "size": 30},
       {"value": "data.radiography_test", "x": 990, "y": 2803, "align": "center", "color": "#2E7D32", "max_width": 620, "size": 30},
