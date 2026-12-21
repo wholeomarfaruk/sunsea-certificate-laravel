@@ -54,7 +54,7 @@
   .vp-status h2, .vp-status p, .vp-validity, .vp-foot { font-family: "Poppins", sans-serif; }
   .vp-photo-box { flex-shrink: 0; padding-right: 16px; border-right: 1px solid #bfdbfe; }
   .vp-verified { flex-shrink: 0; width: 64px; height: 64px; }
-  .vp-verified svg { width: 100%; height: 100%; display: block; }
+  .vp-verified img { width: 100%; height: 100%; display: block; }
   .vp-status h2 { font-size: 21px; font-weight: 700; color: #1877F2; margin: 0; line-height: 1.3; }
   .vp-status p { font-size: 16px; color: #334155; }
   .vp-status.is-failed { background: #fef2f2; border-color: #fecaca; }
@@ -80,7 +80,7 @@
   .vp-kv .h { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; background: #f1f5f9; color: #0f172a; font-weight: 600; font-size: 14px; }
   .vp-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 3px; border-radius: 999px; background: linear-gradient(135deg, #22c55e, #15803d); color: #fff; font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; line-height: 1; box-shadow: 0 2px 6px rgba(21, 128, 61, .3), inset 0 1px 0 rgba(255, 255, 255, .25); }
   .vp-badge i { width: 18px; height: 18px; border-radius: 50%; background: #fff; display: inline-flex; align-items: center; justify-content: center; }
-  .vp-badge svg { width: 11px; height: 11px; }
+  .vp-badge i img { width: 11px; height: 11px; display: block; }
 
   .vp-marks { width: 100%; border-collapse: collapse; text-align: center; font-size: 14px; border: 1px solid #e5e7eb; }
   .vp-marks th { background: #eff6ff; color: #1e3a8a; font-weight: 600; font-size: 12px; padding: 8px 6px; border: 1px solid #e5e7eb; }
@@ -141,6 +141,9 @@
       }
   };
 
+  // Icons as <img> data URIs: html2canvas doesn't draw inline <svg> reliably.
+  $verifiedBadge = 'data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg" width="104" height="104" viewBox="-1 -1 26 26"><path fill="#1877F2" d="M12.00 1.60Q15.35 -0.52 17.20 2.99Q21.16 2.84 21.01 6.80Q24.52 8.65 22.40 12.00Q24.52 15.35 21.01 17.20Q21.16 21.16 17.20 21.01Q15.35 24.52 12.00 22.40Q8.65 24.52 6.80 21.01Q2.84 21.16 2.99 17.20Q-0.52 15.35 1.60 12.00Q-0.52 8.65 2.99 6.80Q2.84 2.84 6.80 2.99Q8.65 -0.52 12.00 1.60Z"/><path d="M7.6 12.3l3.1 3.1 5.9-6.2" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+  $issuedCheck = 'data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');
   $profile = $student?->profile;
   // Welder results leave out the enrollment numbers, session and student ID.
   $isWelder = $certificate?->type === \App\Enums\Certificate\Type::WELDER;
@@ -199,7 +202,7 @@
               <div class="vp-photo" role="img" aria-label="Student photo" style="background-image: url('{{ $photo }}')"></div>
             </div>
           @endif
-          <div class="vp-verified"><svg viewBox="-1 -1 26 26" aria-hidden="true"><path fill="#1877F2" d="M12.00 1.60Q15.35 -0.52 17.20 2.99Q21.16 2.84 21.01 6.80Q24.52 8.65 22.40 12.00Q24.52 15.35 21.01 17.20Q21.16 21.16 17.20 21.01Q15.35 24.52 12.00 22.40Q8.65 24.52 6.80 21.01Q2.84 21.16 2.99 17.20Q-0.52 15.35 1.60 12.00Q-0.52 8.65 2.99 6.80Q2.84 2.84 6.80 2.99Q8.65 -0.52 12.00 1.60Z"/><path d="M7.6 12.3l3.1 3.1 5.9-6.2" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="vp-verified"><img src="{{ $verifiedBadge }}" alt="Verified"></div>
           <h2 class="vp-status-title">Verification Successful</h2>
           <p class="vp-status-desc">This certificate is genuine and registered in the records of {{ $instituteName }}.</p>
         </div>
@@ -279,7 +282,7 @@
             @foreach ($sections as $heading => $rows)
               <div class="h">
                 <span>{{ $heading }}</span>
-                @if ($badges[$heading] ?? null)<span class="vp-badge"><i><svg viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>{{ $badges[$heading] }}</span>@endif
+                @if ($badges[$heading] ?? null)<span class="vp-badge"><i><img src="{{ $issuedCheck }}" alt=""></i>{{ $badges[$heading] }}</span>@endif
               </div>
               @foreach ($rows as $i => [$key, $value])
                 {{-- A last row on its own takes the full width. --}}
