@@ -30,11 +30,11 @@ class DatabaseSeeder extends Seeder
             ProfileTypeSeeder::class,
         ]);
         // Safe to re-run: reuse the superadmin if it already exists.
-        $user = User::where('email', 'superadmin@gmail.com')->first()
+        $user = User::where('email', 'sunseaoverseastrainingcenter@gmail.com')->first()
             ?? User::factory()->create([
-                'name' => 'superadmin',
-                'email' => 'superadmin@gmail.com',
-                'password' => bcrypt('password'),
+                'name' => 'Sunsea Admin',
+                'email' => 'sunseaoverseastrainingcenter@gmail.com',
+                'password' => bcrypt('@sunsea#1057'),
             ]);
         $user->assignRole('superadmin');
         $user->panels()->syncWithoutDetaching([1]);
