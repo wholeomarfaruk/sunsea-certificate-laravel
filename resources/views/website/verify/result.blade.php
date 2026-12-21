@@ -73,6 +73,7 @@
   .vp-kv > div { padding: 7px 12px; font-size: 14px; background: #fff; }
   .vp-kv .k { font-weight: 700; color: #0f172a; background: #eff6ff; }
   .vp-kv .v { color: #1f2937; }
+  .vp-kv .nw { white-space: nowrap; }
   .vp-kv .v.full { grid-column: span 3; }
   .vp-validity { margin-top: 10px !important; font-size: 14px; color: #1f2937; }
   .vp-validity strong { color: #0f172a; }
@@ -207,6 +208,11 @@
         @php
           $T = \App\Enums\Certificate\Type::class;
           $dash = fn ($v) => filled($v) ? $v : '—';
+          // Each word in a no-wrap span, so lines break only at spaces. html2canvas
+          // also splits at hyphens, and a piece that crosses a line is drawn on top
+          // of the next one in the PDF.
+          $words = fn ($v) => collect(preg_split('/\s+/', trim((string) $dash($v))))
+              ->map(fn ($w) => '<span class="nw">' . e($w) . '</span>')->implode(' ');
           $centre = ($certificate?->field('institute_name') ?: $institute?->name)
               . (($code = $certificate?->field('institute_code') ?: $institute?->code) ? " (Centre code: {$code})" : '');
 
@@ -277,7 +283,7 @@
               </div>
               @foreach ($rows as $i => [$key, $value])
                 {{-- A last row on its own takes the full width. --}}
-                <div class="k">{{ $key }}:</div><div class="v {{ $loop->last && count($rows) % 2 ? 'full' : '' }}">{{ $dash($value) }}</div>
+                <div class="k">{{ $key }}:</div><div class="v {{ $loop->last && count($rows) % 2 ? 'full' : '' }}">{!! $words($value) !!}</div>
               @endforeach
             @endforeach
           </div>
