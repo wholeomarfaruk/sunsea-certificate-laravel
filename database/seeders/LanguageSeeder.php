@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Language;
-use App\Models\Setting;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
 
@@ -19,15 +18,6 @@ class LanguageSeeder extends Seeder
 
         foreach ($languages as $language) {
             Language::updateOrCreate(['code' => $language['code']], $language);
-        }
-
-        // Carry over whatever the old free-text `general.language` setting pointed to,
-        // falling back to 'en' if it doesn't match a seeded language code.
-        $existing = Setting::get('language', 'en');
-
-        if ($existing !== 'en' && Language::where('code', $existing)->exists()) {
-            Language::where('is_default', true)->update(['is_default' => false]);
-            Language::where('code', $existing)->update(['is_default' => true]);
         }
 
         Cache::forget('languages:active');

@@ -18,8 +18,6 @@ class SettingsSeeder extends Seeder
             ['group' => 'general', 'key' => 'site_logo_white', 'value' => null, 'type' => 'file', 'label' => 'Logo (White)'],
             ['group' => 'general', 'key' => 'site_logo_symbol','value' => null, 'type' => 'file', 'label' => 'Logo (Symbol / Icon)'],
             ['group' => 'general', 'key' => 'site_favicon',    'value' => null, 'type' => 'file', 'label' => 'Favicon'],
-            // Kept for backward compatibility with pre-Localization-module installs; no longer read or written.
-            ['group' => 'general', 'key' => 'language',       'value' => 'en',                  'type' => 'text',    'label' => 'Default Language (legacy)'],
 
             ['group' => 'company', 'key' => 'company_name',          'value' => '', 'type' => 'text', 'label' => 'Company Name'],
             ['group' => 'company', 'key' => 'company_legal_name',    'value' => '', 'type' => 'text', 'label' => 'Legal Name'],

@@ -43,7 +43,7 @@
                 <div class="flex items-center justify-between mb-3">
                     <div>
                         <h2 class="text-sm font-semibold text-gray-900">Profile types</h2>
-                        <p class="text-xs text-gray-400">One person or organization can hold several types — e.g. customer and vendor.</p>
+                        <p class="text-xs text-gray-400">One person can hold several types — e.g. student and employee.</p>
                     </div>
                     @can('profile_type.manage')
                         <a href="{{ route('admin.profiles.types') }}" class="text-xs text-indigo-600 hover:text-indigo-700 shrink-0">Manage types</a>
@@ -293,7 +293,7 @@
                 <div class="flex items-start justify-between gap-3">
                     <div>
                         <h2 class="text-sm font-semibold text-gray-900">Login access</h2>
-                        <p class="text-xs text-gray-400">Optional — most customers or vendors never need to sign in.</p>
+                        <p class="text-xs text-gray-400">Optional — most students never need to sign in.</p>
                     </div>
                     @if($canLogin && ! $this->isSuperadminLogin && ($this->loginAllowed || $linkedUser))
                         <button type="button" wire:click="$toggle('loginEnabled')" role="switch" aria-checked="{{ $loginEnabled ? 'true' : 'false' }}"

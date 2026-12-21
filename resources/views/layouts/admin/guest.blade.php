@@ -7,6 +7,7 @@
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
     <title>{{ $title ?? 'Admin' }} — {{ \App\Models\Setting::get('site_name', config('app.name'), 'general') }}</title>
     @vite(['resources/sass/admin.scss', 'resources/css/admin.css', 'resources/js/admin.js'])
+    <x-site-favicon />
     @livewireStyles
     @stack('styles')
 </head>
@@ -15,7 +16,10 @@
 
     @php
         $siteName  = \App\Models\Setting::get('site_name', config('app.name'), 'general');
-        $logoWhite = \App\Models\Setting::get('site_logo_white', null, 'general');
+        $logoWhite = \App\Models\Setting::get('site_logo', null, 'general')
+            ?: \App\Models\Setting::get('site_logo_black', null, 'general')
+            ?: \App\Models\Setting::get('site_logo_white', null, 'general')
+            ?: \App\Models\Setting::get('site_logo_symbol', null, 'general');
         $logoUrl   = $logoWhite ? file_path($logoWhite) : null;
     @endphp
 

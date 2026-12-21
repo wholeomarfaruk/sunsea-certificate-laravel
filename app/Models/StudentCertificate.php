@@ -114,10 +114,10 @@ class StudentCertificate extends Model
         return $query->where('type', $type instanceof Type ? $type->value : $type);
     }
 
-    /** Certificates that may be shown on public verification (issued or legacy). */
+    /** Certificates that may be shown on public verification (issued). */
     public function scopeVerifiable(Builder $query): Builder
     {
-        return $query->whereIn('status', [Status::ISSUED->value, Status::LEGACY->value]);
+        return $query->where('status', Status::ISSUED->value);
     }
 
     /* ───────────────────────── Helpers ───────────────────────── */

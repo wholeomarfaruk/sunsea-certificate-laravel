@@ -54,13 +54,22 @@
                     </div>
 
                     <div>
-                        <p class="text-[11px] uppercase tracking-wide text-gray-400 mb-1">Courses</p>
+                        @php
+                            // Show a few courses; the rest as a "+N more" count (names on hover).
+                            $shownCourses = $template->courses->take(3);
+                            $moreCourses = $template->courses->slice(3);
+                        @endphp
+                        <p class="text-[11px] uppercase tracking-wide text-gray-400 mb-1">Courses ({{ $template->courses->count() }})</p>
                         <div class="flex flex-wrap gap-1">
-                            @forelse($template->courses as $course)
-                                <span class="inline-flex rounded-md bg-gray-100 px-2 py-0.5 text-xs {{ $course->is_active ? 'text-gray-700' : 'line-through text-gray-400' }}">{{ $course->name }}</span>
+                            @forelse($shownCourses as $course)
+                                <span class="inline-flex max-w-full truncate rounded-md bg-gray-100 px-2 py-0.5 text-xs {{ $course->is_active ? 'text-gray-700' : 'line-through text-gray-400' }}">{{ $course->name }}</span>
                             @empty
                                 <span class="text-xs text-gray-400">Not assigned to any course yet</span>
                             @endforelse
+                            @if($moreCourses->isNotEmpty())
+                                <span title="{{ $moreCourses->pluck('name')->implode(', ') }}"
+                                      class="inline-flex cursor-help rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">+{{ $moreCourses->count() }} more</span>
+                            @endif
                         </div>
                     </div>
 

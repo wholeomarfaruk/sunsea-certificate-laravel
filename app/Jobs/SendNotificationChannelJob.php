@@ -77,7 +77,7 @@ class SendNotificationChannelJob implements ShouldQueue
         EmailTemplate::send($templateKey, $this->recipient->email, array_merge([
             'name' => $this->recipient->name,
             'email' => $this->recipient->email,
-            'app_name' => config('app.name'),
+            'app_name' => \App\Models\Setting::get('site_name', config('app.name'), 'general'),
             'year' => now()->year,
         ], $this->data));
 

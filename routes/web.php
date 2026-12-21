@@ -22,5 +22,9 @@ Route::middleware([
     \App\Http\Middleware\SetFrontendLocale::class,
     \App\Http\Middleware\PreventPublicMaintenanceForStaff::class,
 ])->group(function () {
-    Route::get('/', \App\Livewire\Website\Home\Home::class)->name('home');
+    // Certificate verification: home page form + result (?reg=…&roll=…).
+    Route::get('/', [\App\Http\Controllers\Website\VerifyController::class, 'index'])->name('home');
+    Route::get('/verify', [\App\Http\Controllers\Website\VerifyController::class, 'result'])
+        ->middleware('throttle:60,1')
+        ->name('verify.result');
 });

@@ -354,7 +354,50 @@ class CertificateForm extends Component
             ->filter(fn ($v) => $v !== null && $v !== '')
             ->all();
 
+        if (! $this->checkUnique($template->type, $fields, $data)) {
+            return null;
+        }
+
         return $service->save($this->enrollment, $template, $this->course, $data, $version);
+    }
+
+    /**
+     * Fields marked "unique" in the template (certificate number, welder ID…)
+     * may not repeat a value of another student's certificate of this type.
+     * Case and surrounding spaces are ignored; deleted certificates don't count.
+     */
+    protected function checkUnique(Type $type, array $fields, array $data): bool
+    {
+        $unique = collect($fields)
+            ->filter(fn ($field, $name) => ($field['unique'] ?? false) && is_string($data[$name] ?? null))
+            ->keys();
+
+        if ($unique->isEmpty()) {
+            return true;
+        }
+
+        $normalize = fn ($v) => mb_strtolower(trim((string) $v));
+
+        $others = StudentCertificate::query()
+            ->where('type', $type->value)
+            ->where('student_enrollment_id', '!=', $this->enrollmentId)
+            ->get(['id', 'data']);
+
+        $ok = true;
+        foreach ($unique as $name) {
+            $value = $normalize($data[$name]);
+            if ($others->contains(fn ($c) => $normalize($c->data[$name] ?? '') === $value)) {
+                $label = $fields[$name]['label'] ?? $name;
+                $this->addError('data.'.$name, "This {$label} is already used on another certificate.");
+                $ok = false;
+            }
+        }
+
+        if (! $ok) {
+            $this->dispatch('toast', ['type' => 'error', 'message' => 'Not saved: a number is already used on another certificate.']);
+        }
+
+        return $ok;
     }
 
     protected function afterSave(StudentCertificate $certificate, string $message)

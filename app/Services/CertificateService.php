@@ -70,8 +70,15 @@ class CertificateService
             'reg_no' => $enrollment->reg_no,
         ];
 
+        $fields = CertificateSchema::fields(CertificateSchema::form($template->type, $version));
+
+        // Welder numbers need queries: only when the form asks for them.
+        if (collect($fields)->contains(fn ($f) => str_starts_with($f['source'] ?? '', 'welder.'))) {
+            $sources += $this->welderNumbers($enrollment, $template);
+        }
+
         $values = [];
-        foreach (CertificateSchema::fields(CertificateSchema::form($template->type, $version)) as $name => $field) {
+        foreach ($fields as $name => $field) {
             $value = isset($field['source']) ? ($sources[$field['source']] ?? null) : ($byName[$name] ?? null);
             if (filled($value)) {
                 $values[$name] = (string) $value;
@@ -79,6 +86,62 @@ class CertificateService
         }
 
         return $values;
+    }
+
+    /**
+     * Suggested welder numbers (all editable in the form), e.g. for prefix STTC
+     * and enrollment serial 80:
+     *   welder.id_no              STTC-080
+     *   welder.test_coupon        STTC-080-WQTP
+     *   welder.certificate_number STTC-WQT-00000001  (next free number, from 1)
+     *   welder.wps_reference      STTC/WPS-001       (next free number, from 1)
+     */
+    protected function welderNumbers(StudentEnrollment $enrollment, CertificateTemplate $template): array
+    {
+        $prefix = $this->numberPrefix($template, $enrollment);
+        if ($prefix === '') {
+            return [];
+        }
+
+        $serial = trim((string) $enrollment->serial_no);
+        $welderId = $serial !== '' ? $prefix.'-'.str_pad($serial, 3, '0', STR_PAD_LEFT) : null;
+
+        // Every welder certificate ever saved (deleted ones too, so no number is reused).
+        $used = StudentCertificate::withTrashed()
+            ->where('type', Type::WELDER->value)
+            ->pluck('data');
+
+        $next = function (string $field, string $pattern) use ($used): int {
+            $max = 0;
+            foreach ($used as $data) {
+                if (preg_match($pattern, trim((string) ($data[$field] ?? '')), $m)) {
+                    $max = max($max, (int) $m[1]);
+                }
+            }
+
+            return $max + 1;
+        };
+
+        return [
+            'welder.id_no' => $welderId,
+            'welder.test_coupon' => $welderId ? $welderId.'-WQTP' : null,
+            'welder.certificate_number' => $prefix.'-WQT-'.str_pad((string) $next('certificate_number', '/-WQT-(\d+)$/i'), 8, '0', STR_PAD_LEFT),
+            'welder.wps_reference' => $prefix.'/WPS-'.str_pad((string) $next('wps_reference', '/WPS-(\d+)$/i'), 3, '0', STR_PAD_LEFT),
+        ];
+    }
+
+    /** Template's number prefix, else the initials of its institute name (SUNSEA TECHNICAL TRAINING CENTRE → STTC). */
+    protected function numberPrefix(CertificateTemplate $template, StudentEnrollment $enrollment): string
+    {
+        $prefix = trim((string) $template->setting('number_prefix'));
+        if ($prefix !== '') {
+            return strtoupper($prefix);
+        }
+
+        $name = (string) ($template->setting('institute_name') ?: $enrollment->institute?->name);
+        preg_match_all('/\b([A-Za-z])/', $name, $m);
+
+        return strtoupper(implode('', $m[1]));
     }
 
     /**

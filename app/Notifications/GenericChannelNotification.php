@@ -28,8 +28,14 @@ class GenericChannelNotification extends Notification
      */
     public function toArray(object $notifiable): array
     {
+        // Text shown in the admin bell: the event's label, plus who it is about.
+        $label = \App\Models\NotificationEvent::where('event_key', $this->eventKey)->value('label')
+            ?: \Illuminate\Support\Str::headline($this->eventKey);
+        $about = $this->data['name'] ?? null;
+
         return [
             'event_key' => $this->eventKey,
+            'message' => $about ? "{$label}: {$about}" : $label,
             'data' => $this->data,
         ];
     }

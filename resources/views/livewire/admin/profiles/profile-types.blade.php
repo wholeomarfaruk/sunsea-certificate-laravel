@@ -5,7 +5,7 @@
     <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
             <p class="text-sm text-gray-500 max-w-2xl">
-                Define the kinds of profile your project works with — customers, employees, vendors, patients, students…
+                Define the kinds of profile your project works with — students, employees, instructors, owners…
                 Each type gets its own code series, login rules and custom fields.
             </p>
         </div>
@@ -119,7 +119,7 @@
             <div class="md:col-span-2 xl:col-span-3 bg-white rounded-2xl border border-dashed border-gray-300 p-12 text-center">
                 <i class="bx bx-id-card text-4xl text-gray-300"></i>
                 <p class="text-sm font-semibold text-gray-700 mt-2">No profile types yet</p>
-                <p class="text-xs text-gray-400 mt-1">Create Customer, Employee, Vendor or any type your project needs.</p>
+                <p class="text-xs text-gray-400 mt-1">Create Student, Employee, Instructor or any type your project needs.</p>
             </div>
         @endforelse
     </div>
@@ -150,19 +150,19 @@
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
                             <label class="block text-xs font-medium text-gray-600 mb-1.5">Name (singular) <span class="text-red-500">*</span></label>
-                            <input wire:model.live.debounce.300ms="name" type="text" placeholder="e.g. Customer"
+                            <input wire:model.live.debounce.300ms="name" type="text" placeholder="e.g. Instructor"
                                 class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
                             @error('name') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-600 mb-1.5">Plural name</label>
-                            <input wire:model="plural_name" type="text" placeholder="e.g. Customers"
+                            <input wire:model="plural_name" type="text" placeholder="e.g. Instructors"
                                 class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
                             @error('plural_name') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-600 mb-1.5">Slug <span class="text-red-500">*</span> <span class="text-gray-400 font-normal">(used in code)</span></label>
-                            <input wire:model="slug" type="text" placeholder="customer"
+                            <input wire:model="slug" type="text" placeholder="instructor"
                                 class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm font-mono focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
                             @error('slug') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
                         </div>
@@ -231,7 +231,7 @@
                         <input type="checkbox" wire:model.live="allow_login" class="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
                         <span>
                             <span class="block text-sm font-medium text-gray-800">Profiles of this type can have a login account</span>
-                            <span class="block text-xs text-gray-400">Admins can then enable login per profile. Leave off for records only (e.g. vendors).</span>
+                            <span class="block text-xs text-gray-400">Admins can then enable login per profile. Leave off for records only (e.g. students).</span>
                         </span>
                     </label>
 

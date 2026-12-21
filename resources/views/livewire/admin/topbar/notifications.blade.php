@@ -29,7 +29,7 @@
                     class="w-full text-left px-4 py-3 flex gap-3 hover:bg-gray-50 transition {{ is_null($notification->read_at) ? 'bg-indigo-50/50' : '' }}">
                     <span class="mt-1.5 h-2 w-2 rounded-full shrink-0 {{ is_null($notification->read_at) ? 'bg-indigo-500' : 'bg-transparent' }}"></span>
                     <span class="min-w-0">
-                        <span class="block text-sm text-gray-700 truncate">{{ $notification->data['message'] ?? 'New notification' }}</span>
+                        <span class="block text-sm text-gray-700 truncate">{{ $notification->data['message'] ?? (isset($notification->data['event_key']) ? \Illuminate\Support\Str::headline($notification->data['event_key']) : 'New notification') }}</span>
                         <span class="block text-xs text-gray-400 mt-0.5">{{ local_time($notification->created_at)->diffForHumans() }}</span>
                     </span>
                 </button>

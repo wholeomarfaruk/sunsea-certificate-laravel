@@ -41,6 +41,10 @@ Route::prefix('certificates')->name('certificates.')->group(function () {
     Route::get('/{certificate}/pdf', [CertificatePdfController::class, 'show'])->name('pdf');
     Route::get('/enrollment/{enrollment}/pdf', [CertificatePdfController::class, 'enrollment'])->whereNumber('enrollment')->name('enrollment.pdf');
 });
+Route::prefix('reports')->name('reports.')->group(function () {
+    Route::get('/', App\Livewire\Admin\Reports\Reports::class)->name('index');
+    Route::get('/export', App\Http\Controllers\Admin\ReportExportController::class)->middleware('throttle:30,1')->name('export');
+});
 
 // Profile and Settings
 Route::get('/profile', App\Livewire\Admin\Profile\Profile::class)->name('profile');

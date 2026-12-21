@@ -12,9 +12,14 @@
 
         @php
             $siteName      = \App\Models\Setting::get('site_name', config('app.name'), 'general');
+            // A dedicated white logo is a full logo (name included) and is shown alone.
+            // Otherwise the site logo / symbol is shown as an icon next to the site name.
             $logoWhite     = \App\Models\Setting::get('site_logo_white', null, 'general');
+            $logoIcon      = \App\Models\Setting::get('site_logo_symbol', null, 'general')
+                ?: \App\Models\Setting::get('site_logo', null, 'general');
             $logoSymbol    = \App\Models\Setting::get('site_logo_symbol', null, 'general');
             $logoWhiteUrl  = $logoWhite  ? file_path($logoWhite)  : null;
+            $logoIconUrl   = $logoIcon   ? file_path($logoIcon)   : null;
             $logoSymbolUrl = $logoSymbol ? file_path($logoSymbol) : null;
             $initial       = strtoupper(mb_substr($siteName, 0, 1));
         @endphp
@@ -30,10 +35,15 @@
                     <img src="{{ $logoWhiteUrl }}" alt="{{ $siteName }}"
                          class="h-14 w-full object-contain object-left">
                 @else
-                    <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shrink-0 shadow-sm">
-                        <span class="text-white font-black text-base leading-none select-none">{{ $initial }}</span>
-                    </div>
-                    <span class="text-white font-bold text-base tracking-tight truncate leading-none">{{ $siteName }}</span>
+                    @if($logoIconUrl)
+                        <img src="{{ $logoIconUrl }}" alt=""
+                             class="w-10 h-10 object-contain shrink-0">
+                    @else
+                        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shrink-0 shadow-sm">
+                            <span class="text-white font-black text-base leading-none select-none">{{ $initial }}</span>
+                        </div>
+                    @endif
+                    <span class="text-white font-bold text-sm tracking-tight leading-tight line-clamp-2">{{ $siteName }}</span>
                 @endif
             </div>
 
@@ -164,7 +174,7 @@
                 </div>
 
                 {{-- Students, certificates, courses & institutes --}}
-                @canany(['student.view', 'payment.view', 'payment.settings', 'certificate.view', 'certificate_template.view', 'course.view', 'institute.view'])
+                @canany(['student.view', 'payment.view', 'payment.settings', 'certificate.view', 'certificate_template.view', 'course.view', 'institute.view', 'report.view'])
                     <div class="mt-4 mb-1">
                         <h2 class="text-gray-500 text-md font-semibold" :class="{ 'hidden': !$store.sidebar.expanded }"
                             x-transition>Certificates</h2>
@@ -177,6 +187,7 @@
                             ['route' => 'admin.courses', 'active' => $routeName === 'admin.courses', 'can' => 'course.view', 'icon' => 'bx-book-open', 'label' => 'Courses'],
                             ['route' => 'admin.institutes', 'active' => $routeName === 'admin.institutes', 'can' => 'institute.view', 'icon' => 'bx-buildings', 'label' => 'Institutes'],
                             ['route' => 'admin.payments.index', 'active' => str_starts_with($routeName, 'admin.payments.'), 'can' => 'payment.view', 'icon' => 'bx-wallet', 'label' => 'Payments'],
+                            ['route' => 'admin.reports.index', 'active' => str_starts_with($routeName, 'admin.reports.'), 'can' => 'report.view', 'icon' => 'bx-bar-chart-square', 'label' => 'Reports'],
                         ];
                         $certificatesActive = str_starts_with($routeName, 'admin.certificates.');
                     @endphp
@@ -230,7 +241,7 @@
                         </div>
                     @endcanany
 
-                    @foreach(array_slice($academyLinks, 1, 2) as $link)
+                    @foreach([$academyLinks[1], $academyLinks[2], $academyLinks[4]] as $link)
                         @can($link['can'])
                             <a href="{{ route($link['route']) }}" x-data="tooltip" x-on:mouseover="show = true" x-on:mouseleave="show = false"
                                 class="relative flex items-center hover:text-gray-200 hover:bg-gray-800 space-x-2 rounded-md p-2 cursor-pointer justify-start text-gray-400 {{ $link['active'] ? 'text-gray-200 bg-gray-800' : '' }}">
@@ -321,30 +332,6 @@
                 </div>
                 @endcanany
 
-                @can('request_monitor.view')
-                <a href="{{ route('admin.request-monitor') }}" x-data="tooltip" x-on:mouseover="show = true"
-                    x-on:mouseleave="show = false"
-                    class="relative flex items-center hover:text-gray-200 hover:bg-gray-800 space-x-2 rounded-md p-2 cursor-pointer justify-start text-gray-400
-                    {{ Route::currentRouteName() == 'admin.request-monitor' ? 'text-gray-200 bg-gray-800' : '' }}">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5m.75-9 3-3 2.148 2.148A12.061 12.061 0 0 1 16.5 7.605" />
-                    </svg>
-                    <h1 x-cloak x-bind:class="!$store.sidebar.expanded && show ? visibleClass : '' || !$store.sidebar.expanded ? 'sm:hidden' : ''">
-                        Request Monitor</h1>
-                </a>
-                @endcan
-
-                <a href="{{ route('admin.activity-log') }}" x-data="tooltip" x-on:mouseover="show = true"
-                    x-on:mouseleave="show = false"
-                    class="relative flex items-center hover:text-gray-200 hover:bg-gray-800 space-x-2 rounded-md p-2 cursor-pointer justify-start text-gray-400
-                    {{ Route::currentRouteName() == 'admin.activity-log' ? 'text-gray-200 bg-gray-800' : '' }}">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-                    </svg>
-                    <h1 x-cloak x-bind:class="!$store.sidebar.expanded && show ? visibleClass : '' || !$store.sidebar.expanded ? 'sm:hidden' : ''">
-                        Activity Log</h1>
-                </a>
-
                 <a href="{{ route('admin.site-settings') }}" x-data="tooltip" x-on:mouseover="show = true"
                     x-on:mouseleave="show = false"
                     class="relative flex items-center hover:text-gray-200 hover:bg-gray-800 space-x-2 rounded-md p-2 cursor-pointer justify-start text-gray-400
@@ -363,7 +350,8 @@
                     ]);
                     $advanceActive = $languagesActive || in_array(Route::currentRouteName(), [
                         'admin.settings.advance.developer-tools', 'admin.settings.advance.system-health', 'admin.settings.advance.license-configuration',
-                        'admin.settings.advance.media', 'admin.settings.advance.queue-setup'
+                        'admin.settings.advance.media', 'admin.settings.advance.queue-setup',
+                        'admin.request-monitor', 'admin.activity-log'
                     ]) || str_starts_with(Route::currentRouteName(), 'admin.settings.advance.sms-configuration.')
                         || str_starts_with(Route::currentRouteName(), 'admin.settings.advance.email-configuration.')
                         || str_starts_with(Route::currentRouteName(), 'admin.settings.advance.notification-configuration.');
@@ -446,6 +434,16 @@
                             Notification Configuration
                         </a>
                         @endcan
+                        @can('request_monitor.view')
+                        <a href="{{ route('admin.request-monitor') }}"
+                            class="block hover:text-gray-200 cursor-pointer {{ Route::currentRouteName() === 'admin.request-monitor' ? 'text-gray-200' : '' }}">
+                            Request Monitor
+                        </a>
+                        @endcan
+                        <a href="{{ route('admin.activity-log') }}"
+                            class="block hover:text-gray-200 cursor-pointer {{ Route::currentRouteName() === 'admin.activity-log' ? 'text-gray-200' : '' }}">
+                            Activity Log
+                        </a>
                     </div>
                 </div>
 
