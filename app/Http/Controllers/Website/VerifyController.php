@@ -42,7 +42,10 @@ class VerifyController extends Controller
             $enrollment = StudentEnrollment::query()
                 ->when(
                     $byPassport,
-                    fn ($q) => $q->whereHas('student', fn ($s) => $s->where('passport_number', $passport)),
+                    // The passport typed on the certificate, or the student's own.
+                    fn ($q) => $q->where(fn ($q) => $q
+                        ->whereHas('certificates', fn ($c) => $certificates($c)->where('data->passport_number', $passport))
+                        ->orWhereHas('student', fn ($s) => $s->where('passport_number', $passport))),
                     fn ($q) => $q->where('reg_no', $reg)->where('roll_no', $roll),
                 )
                 ->where('status', '!=', EnrollmentStatus::CANCELLED->value)
