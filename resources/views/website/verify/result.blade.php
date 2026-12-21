@@ -46,7 +46,7 @@
   .vp-verified { flex-shrink: 0; width: 64px; height: 64px; }
   .vp-verified svg { width: 100%; height: 100%; display: block; }
   .vp-status h2 { font-size: 21px; font-weight: 700; color: #1877F2; margin: 0 0 2px; }
-  .vp-status p { font-size: 13px; color: #334155; }
+  .vp-status p { font-size: 16px; color: #334155; }
   .vp-status.is-failed { background: #fef2f2; border-color: #fecaca; }
   .vp-status.is-failed .vp-tick { background: #dc2626; box-shadow: 0 0 0 6px #fee2e2; }
   .vp-status.is-failed h2 { color: #dc2626; }
@@ -57,29 +57,20 @@
 
   .vp-photo { width: 96px; height: 114px; background-color: #f1f5f9; background-size: cover; background-position: center 25%; background-repeat: no-repeat; border-radius: 10px; border: 3px solid #fff; box-shadow: 0 0 0 1px #cbd5e1; }
 
-  .vp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; }
-  .vp-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .vp-item { padding: 10px 14px; border-bottom: 1px solid #eef2f7; border-right: 1px solid #eef2f7; background: rgba(255, 255, 255, .85); }
-  .vp-item span { display: block; font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: .4px; }
-  .vp-item strong { display: block; font-size: 14px; font-weight: 600; color: #0f172a; word-break: break-word; }
-  .vp-item.wide { grid-column: 1 / -1; }
-  .vp-item.span-2 { grid-column: span 2; }
-  .vp-item .ok { color: #15803d; }
 
-  .vp-badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #dcfce7; color: #15803d; }
 
-  .vp-certs { display: grid; gap: 10px; }
-  .vp-cert { border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; }
-  .vp-cert-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; background: #f8fafc; border-bottom: 1px solid #e5e7eb; }
-  .vp-cert-head strong { font-size: 14px; color: #0f172a; }
-  .vp-cert .vp-grid { border: 0; border-radius: 0; }
+  .vp-kv { display: grid; grid-template-columns: max-content 1fr max-content 1fr; gap: 1px; background: #94a3b8; border: 1px solid #94a3b8; }
+  .vp-kv > div { padding: 7px 12px; font-size: 14px; background: #fff; word-break: break-word; }
+  .vp-kv .k { font-weight: 700; color: #0f172a; background: #eff6ff; }
+  .vp-kv .v { color: #1f2937; }
+  .vp-kv .v.full { grid-column: span 3; }
+  .vp-kv .h { grid-column: 1 / -1; background: #1d4ed8; color: #fff; font-weight: 600; font-size: 12.5px; letter-spacing: .6px; text-transform: uppercase; }
 
   .vp-marks { width: 100%; border-collapse: collapse; text-align: center; font-size: 14px; border: 1px solid #e5e7eb; }
   .vp-marks th { background: #eff6ff; color: #1e3a8a; font-weight: 600; font-size: 12px; padding: 8px 6px; border: 1px solid #e5e7eb; }
   .vp-marks td { padding: 10px 6px; font-weight: 600; border: 1px solid #e5e7eb; }
 
   .vp-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 22px; padding-top: 14px; border-top: 1px dashed #cbd5e1; font-size: 11.5px; color: #64748b; }
-  .vp-foot a { color: #1d4ed8; word-break: break-all; }
 
   @media (max-width: 640px) {
     .vp { padding: 12px 8px 24px; }
@@ -93,13 +84,13 @@
     .vp-tick { width: 46px; height: 46px; }
     .vp-tick svg { width: 26px; height: 26px; }
     .vp-status h2 { font-size: 17px; }
-    .vp-status p { font-size: 12px; }
+    .vp-status p { font-size: 14px; }
     .vp-photo-box { padding-right: 12px; }
     .vp-photo { width: 64px; height: 76px; border-width: 2px; }
     .vp-verified { width: 42px; height: 42px; }
-    .vp-grid, .vp-grid.cols-3 { grid-template-columns: 1fr; }
-    .vp-item { border-right: 0; }
-    .vp-item.span-2 { grid-column: auto; }
+    .vp-kv { grid-template-columns: max-content 1fr; }
+    .vp-kv > div { font-size: 13px; padding: 7px 10px; }
+    .vp-kv .v.full { grid-column: auto; }
     .vp-marks { font-size: 12px; }
     .vp-buttons { width: 100%; }
     .vp-buttons .vp-btn { flex: 1; justify-content: center; }
@@ -195,79 +186,76 @@
           </div>
         </div>
 
-        {{-- Student --}}
-        <div class="vp-section">
-          <p class="vp-section-title">Student details</p>
-          <div class="vp-grid">
-            <div class="vp-item wide"><span>Full name</span><strong>{{ $certificate?->field('welder_name') ?: $certificate?->field('student_name') ?: $student?->name() }}</strong></div>
-            <div class="vp-item"><span>Father's name</span><strong>{{ $certificate?->field('father_name') ?: $student?->father_name ?: '—' }}</strong></div>
-            <div class="vp-item"><span>Mother's name</span><strong>{{ $certificate?->field('mother_name') ?: $student?->mother_name ?: '—' }}</strong></div>
-            <div class="vp-item"><span>Date of birth</span><strong>{{ $date($certificate?->field('dob') ?: $profile?->date_of_birth) ?? '—' }}</strong></div>
-            <div class="vp-item"><span>Gender</span><strong>{{ $profile?->gender ? ucfirst($profile->gender) : '—' }}</strong></div>
-            @if ($isWelder)
-              <div class="vp-item"><span>Passport no.</span><strong>{{ $passport ?: '—' }}</strong></div>
-            @else
-              <div class="vp-item"><span>Student ID</span><strong>{{ $profile?->codeFor(\App\Models\StudentProfile::PROFILE_TYPE) ?: '—' }}</strong></div>
-            @endif
-          </div>
-        </div>
+        {{-- All details in one table: label | value | label | value --}}
+        @php
+          $T = \App\Enums\Certificate\Type::class;
+          $dash = fn ($v) => filled($v) ? $v : '—';
+          $centre = ($certificate?->field('institute_name') ?: $institute?->name)
+              . (($code = $certificate?->field('institute_code') ?: $institute?->code) ? " (Centre code: {$code})" : '');
 
-        {{-- Enrollment, session and course --}}
-        <div class="vp-section">
-          <p class="vp-section-title">{!! $isWelder ? 'Course' : 'Enrollment &amp; course' !!}</p>
-          <div class="vp-grid cols-3">
-            <div class="vp-item wide"><span>Course</span><strong>{{ $course ?: '—' }}</strong></div>
-            @unless ($isWelder)
-              <div class="vp-item"><span>Roll no.</span><strong>{{ $enrollment->roll_no ?: '—' }}</strong></div>
-              <div class="vp-item"><span>Registration no.</span><strong>{{ $enrollment->reg_no ?: '—' }}</strong></div>
-              <div class="vp-item"><span>Serial no.</span><strong>{{ $enrollment->serial_no ?: '—' }}</strong></div>
-              <div class="vp-item"><span>Session start</span><strong>{{ $date($sessionStart) ?? '—' }}</strong></div>
-              <div class="vp-item"><span>Session end</span><strong>{{ $date($sessionEnd) ?? '—' }}</strong></div>
-              <div class="vp-item"><span>Enrollment status</span><strong>{{ $enrollment->status?->label() }}</strong></div>
-            @endunless
-            <div class="vp-item wide">
-              <span>Training centre</span>
-              <strong>
-                {{ $certificate?->field('institute_name') ?: $institute?->name ?: '—' }}
-                @if ($code = $certificate?->field('institute_code') ?: $institute?->code) (Centre code: {{ $code }}) @endif
-              </strong>
-            </div>
-          </div>
-        </div>
+          if ($isWelder) {
+              $dob = $certificate->field('dob') ?: $profile?->date_of_birth;
+              try { $dob = $dob ? \Illuminate\Support\Carbon::parse($dob)->format('d-M-Y') : null; } catch (\Throwable) {}
 
-        {{-- Verified certificates --}}
+              $sections = ['Welder details' => [
+                  ['Welder Name', $certificate->field('welder_name') ?: $student?->name()],
+                  ['Welder ID No', $certificate->field('welder_id_no')],
+                  ['Date of Birth', $dob],
+                  ['Passport Number', $passport],
+                  ['WPS Reference', $certificate->field('wps_reference')],
+                  ['Test Coupon', $certificate->field('test_coupon')],
+                  ['Visual Inspection', $certificate->field('visual_inspection')],
+                  ['Radiography Test', $certificate->field('radiography_test')],
+              ]];
+          } else {
+              $sections = [
+                  'Student details' => [
+                      ['Name', $certificate?->field('student_name') ?: $student?->name()],
+                      ['Student ID', $profile?->codeFor(\App\Models\StudentProfile::PROFILE_TYPE)],
+                      ["Father's Name", $certificate?->field('father_name') ?: $student?->father_name],
+                      ["Mother's Name", $certificate?->field('mother_name') ?: $student?->mother_name],
+                      ['Date of Birth', $date($profile?->date_of_birth)],
+                      ['Gender', $profile?->gender ? ucfirst($profile->gender) : null],
+                  ],
+                  'Enrollment & course' => [
+                      ['Course', $course],
+                      ['Training Centre', $centre],
+                      ['Roll No', $enrollment->roll_no],
+                      ['Registration No', $enrollment->reg_no],
+                      ['Serial No', $enrollment->serial_no],
+                      ['Enrollment Status', $enrollment->status?->label()],
+                      ['Session Start', $date($sessionStart)],
+                      ['Session End', $date($sessionEnd)],
+                  ],
+              ];
+          }
+
+          foreach ($isWelder ? [] : $certificates as $cert) {
+              $sections[$cert->type->label() . ' — ' . $cert->status->label()] = $cert->type === $T::WELDER
+                  ? [
+                      ['Certificate No', $cert->field('certificate_number')],
+                      ['Date of Test', $date($cert->field('test_date'))],
+                      ['Visual Inspection', $cert->field('visual_inspection')],
+                      ['Radiography Test', $cert->field('radiography_test')],
+                      ['Validity', $cert->field('validity') ?: $cert->template?->setting('validity')],
+                  ]
+                  : array_values(array_filter([
+                      ['Serial No', $cert->field('serial_no') ?: $enrollment->serial_no],
+                      $cert->type === $T::TEST ? ['Date of Test', $date($cert->field('test_date'))] : null,
+                      ['Issue Date', $date($cert->field('issue_date') ?: $cert->issued_at)],
+                      ['Grade', $cert->field('grade')],
+                      $cert->field('recommendation') ? ['Recommendation', $cert->field('recommendation')] : null,
+                  ]));
+          }
+        @endphp
         <div class="vp-section">
-          <p class="vp-section-title">Verified certificates</p>
-          <div class="vp-certs">
-            @foreach ($certificates as $cert)
-              <div class="vp-cert">
-                <div class="vp-cert-head">
-                  <strong>{{ $cert->type->label() }} Certificate</strong>
-                  <span class="vp-badge">&#10003; {{ $cert->status->label() }}</span>
-                </div>
-                <div class="vp-grid cols-3">
-                  @if ($cert->type === \App\Enums\Certificate\Type::WELDER)
-                    <div class="vp-item"><span>Certificate no.</span><strong>{{ $cert->field('certificate_number') ?: '—' }}</strong></div>
-                    <div class="vp-item"><span>Date of test</span><strong>{{ $date($cert->field('test_date')) ?? '—' }}</strong></div>
-                    <div class="vp-item"><span>Welder ID no.</span><strong>{{ $cert->field('welder_id_no') ?: '—' }}</strong></div>
-                    <div class="vp-item"><span>WPS reference</span><strong>{{ $cert->field('wps_reference') ?: '—' }}</strong></div>
-                    <div class="vp-item"><span>Test coupon</span><strong>{{ $cert->field('test_coupon') ?: '—' }}</strong></div>
-                    <div class="vp-item"><span>Visual inspection</span><strong class="ok">{{ $cert->field('visual_inspection') ?: '—' }}</strong></div>
-                    <div class="vp-item"><span>Radiography test</span><strong class="ok">{{ $cert->field('radiography_test') ?: '—' }}</strong></div>
-                    <div class="vp-item span-2"><span>Validity</span><strong>{{ $cert->field('validity') ?: $cert->template?->setting('validity') ?: '—' }}</strong></div>
-                  @else
-                    <div class="vp-item"><span>Serial no.</span><strong>{{ $cert->field('serial_no') ?: $enrollment->serial_no ?: '—' }}</strong></div>
-                    @if ($cert->type === \App\Enums\Certificate\Type::TEST)
-                      <div class="vp-item"><span>Date of test</span><strong>{{ $date($cert->field('test_date')) ?? '—' }}</strong></div>
-                    @endif
-                    <div class="vp-item"><span>Issue date</span><strong>{{ $date($cert->field('issue_date') ?: $cert->issued_at) ?? '—' }}</strong></div>
-                    <div class="vp-item"><span>Grade</span><strong>{{ $cert->field('grade') ?: '—' }}</strong></div>
-                    @if ($cert->field('recommendation'))
-                      <div class="vp-item"><span>Recommendation</span><strong>{{ $cert->field('recommendation') }}</strong></div>
-                    @endif
-                  @endif
-                </div>
-              </div>
+          <div class="vp-kv">
+            @foreach ($sections as $heading => $rows)
+              <div class="h">{{ $heading }}</div>
+              @foreach ($rows as $i => [$key, $value])
+                {{-- A last row on its own takes the full width. --}}
+                <div class="k">{{ $key }}:</div><div class="v {{ $loop->last && count($rows) % 2 ? 'full' : '' }}">{{ $dash($value) }}</div>
+              @endforeach
             @endforeach
           </div>
         </div>
@@ -298,7 +286,6 @@
 
         <div class="vp-foot">
           <span>Verified online on {{ local_time(now())->format('d M Y, h:i A') }}</span>
-          <a href="{{ request()->fullUrl() }}">{{ request()->fullUrl() }}</a>
         </div>
       @else
         <div class="vp-status is-failed">
