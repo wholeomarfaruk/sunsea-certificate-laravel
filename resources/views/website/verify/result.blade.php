@@ -127,6 +127,9 @@
   };
 
   $profile = $student?->profile;
+  // Welder results leave out the enrollment numbers, session and student ID.
+  $isWelder = $certificate?->type === \App\Enums\Certificate\Type::WELDER;
+  $passport = $certificate?->field('passport_number') ?: $student?->passport_number;
   $institute = $enrollment?->institute;
   $certificates = $enrollment?->certificates->sortBy(fn ($c) => array_search($c->type->value, ['test', 'course', 'welder'])) ?? collect();
   $course = $enrollment?->course?->name ?? $certificate?->field('course_name') ?? $certificate?->course?->name;
@@ -193,10 +196,11 @@
               <div class="vp-item"><span>Mother's name</span><strong>{{ $certificate?->field('mother_name') ?: $student?->mother_name ?: '—' }}</strong></div>
               <div class="vp-item"><span>Date of birth</span><strong>{{ $date($certificate?->field('dob') ?: $profile?->date_of_birth) ?? '—' }}</strong></div>
               <div class="vp-item"><span>Gender</span><strong>{{ $profile?->gender ? ucfirst($profile->gender) : '—' }}</strong></div>
-              @if ($certificate?->type === \App\Enums\Certificate\Type::WELDER && $student?->passport_number)
-                <div class="vp-item"><span>Passport no.</span><strong>{{ $student->passport_number }}</strong></div>
+              @if ($isWelder)
+                <div class="vp-item"><span>Passport no.</span><strong>{{ $passport ?: '—' }}</strong></div>
+              @else
+                <div class="vp-item"><span>Student ID</span><strong>{{ $profile?->codeFor(\App\Models\StudentProfile::PROFILE_TYPE) ?: '—' }}</strong></div>
               @endif
-              <div class="vp-item"><span>Student ID</span><strong>{{ $profile?->codeFor(\App\Models\StudentProfile::PROFILE_TYPE) ?: '—' }}</strong></div>
             </div>
             @if ($photo)<div class="vp-photo" role="img" aria-label="Student photo" style="background-image: url('{{ $photo }}')"></div>@endif
           </div>
@@ -204,15 +208,17 @@
 
         {{-- Enrollment, session and course --}}
         <div class="vp-section">
-          <p class="vp-section-title">Enrollment &amp; course</p>
+          <p class="vp-section-title">{!! $isWelder ? 'Course' : 'Enrollment &amp; course' !!}</p>
           <div class="vp-grid cols-3">
             <div class="vp-item wide"><span>Course</span><strong>{{ $course ?: '—' }}</strong></div>
-            <div class="vp-item"><span>Roll no.</span><strong>{{ $enrollment->roll_no ?: '—' }}</strong></div>
-            <div class="vp-item"><span>Registration no.</span><strong>{{ $enrollment->reg_no ?: '—' }}</strong></div>
-            <div class="vp-item"><span>Serial no.</span><strong>{{ $enrollment->serial_no ?: '—' }}</strong></div>
-            <div class="vp-item"><span>Session start</span><strong>{{ $date($sessionStart) ?? '—' }}</strong></div>
-            <div class="vp-item"><span>Session end</span><strong>{{ $date($sessionEnd) ?? '—' }}</strong></div>
-            <div class="vp-item"><span>Enrollment status</span><strong>{{ $enrollment->status?->label() }}</strong></div>
+            @unless ($isWelder)
+              <div class="vp-item"><span>Roll no.</span><strong>{{ $enrollment->roll_no ?: '—' }}</strong></div>
+              <div class="vp-item"><span>Registration no.</span><strong>{{ $enrollment->reg_no ?: '—' }}</strong></div>
+              <div class="vp-item"><span>Serial no.</span><strong>{{ $enrollment->serial_no ?: '—' }}</strong></div>
+              <div class="vp-item"><span>Session start</span><strong>{{ $date($sessionStart) ?? '—' }}</strong></div>
+              <div class="vp-item"><span>Session end</span><strong>{{ $date($sessionEnd) ?? '—' }}</strong></div>
+              <div class="vp-item"><span>Enrollment status</span><strong>{{ $enrollment->status?->label() }}</strong></div>
+            @endunless
             <div class="vp-item wide">
               <span>Training centre</span>
               <strong>
