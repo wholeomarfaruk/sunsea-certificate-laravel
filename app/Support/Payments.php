@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\Payment\TransactionType;
 use App\Models\Setting;
 
 /**
@@ -21,9 +22,15 @@ class Payments
         Setting::set('enabled', $enabled ? '1' : '0', 'payments');
     }
 
-    /** May the signed-in user change an enrollment's fee and discount? */
+    /** May the signed-in user add fees and discounts (payment.collect)? */
     public static function canEditFee(): bool
     {
         return self::enabled() && (bool) auth()->user()?->can('payment.collect');
+    }
+
+    /** May the signed-in user record this type of transaction? */
+    public static function canRecord(TransactionType $type): bool
+    {
+        return self::enabled() && (bool) auth()->user()?->can($type->permission());
     }
 }

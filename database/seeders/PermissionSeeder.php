@@ -124,6 +124,9 @@ class PermissionSeeder extends Seeder
             //reports
             ['id' => 70, 'name' => 'report.view'],
 
+            //enrollment refunds (refund request + refund payment)
+            ['id' => 71, 'name' => 'payment.refund'],
+
         ];
         foreach ($permissions as $permission) {
             // Permission::create(['name' => $permission]);

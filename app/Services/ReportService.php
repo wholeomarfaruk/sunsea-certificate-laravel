@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\Certificate\Status;
 use App\Enums\Certificate\Type;
 use App\Enums\Payment\Method;
+use App\Enums\Payment\TransactionType;
 use App\Enums\Student\EnrollmentStatus;
 use App\Models\Course;
 use App\Models\EnrollmentPayment;
@@ -43,8 +44,8 @@ class ReportService
         'certificates' => ['Certificate Issue Register', 'bx-badge-check', 'Certificates issued in a period, by type and course.', false],
         'pending' => ['Pending Certificates', 'bx-time-five', 'Enrollments whose Test or Course certificate is not issued yet.', false],
         'results' => ['Test Results', 'bx-spreadsheet', 'Marks and grades from issued test certificates, with the grade distribution.', false],
-        'collections' => ['Fee Collection', 'bx-wallet', 'Payments collected, by method, collector and day.', true],
-        'dues' => ['Outstanding Dues', 'bx-error-circle', 'Students who still owe part of their fee.', true],
+        'collections' => ['Fee Collection', 'bx-wallet', 'Money received and refunded (in, out and net), by method, collector and day.', true],
+        'dues' => ['Outstanding Dues', 'bx-error-circle', 'Students who still owe fees, and refunds still to pay back.', true],
     ];
 
     protected array $filters = [];
@@ -155,13 +156,14 @@ class ReportService
 
         if ($money) {
             $payments = $this->paymentQuery(withDates: false)
+                ->cash()
                 ->whereDate('paid_on', '>=', $from->format('Y-m-d'))
                 ->whereDate('paid_on', '<=', $to->format('Y-m-d'))
-                ->get(['paid_on', 'amount']);
+                ->get(['paid_on', 'amount', 'flow']);
             foreach ($payments as $p) {
                 $key = $p->paid_on?->format('Y-m');
                 if (isset($months[$key])) {
-                    $months[$key]['collected'] += (float) $p->amount;
+                    $months[$key]['collected'] += $p->signedAmount(); // refunds count against the month they were paid
                 }
             }
         }
@@ -170,7 +172,7 @@ class ReportService
 
         $columns = ['month' => 'Month', 'enrollments' => 'New enrollments', 'test' => 'Test certificates', 'course' => 'Course certificates', 'welder' => 'Welder certificates'];
         if ($money) {
-            $columns['collected'] = 'Collected ('.Money::code().')';
+            $columns['collected'] = 'Collected, net ('.Money::code().')';
         }
 
         $rows = collect(array_reverse($months))->map(fn ($m) => [
@@ -188,7 +190,7 @@ class ReportService
             ['Certificates issued', number_format($sum('test') + $sum('course') + $sum('welder')), 'bx-badge-check', 'bg-emerald-50 text-emerald-600'],
         ];
         $tiles[] = $money
-            ? ['Collected', Money::format($sum('collected')), 'bx-wallet', 'bg-amber-50 text-amber-600']
+            ? ['Collected (net)', Money::format($sum('collected')), 'bx-wallet', 'bg-amber-50 text-amber-600']
             : ['Drafts waiting', number_format(StudentCertificate::current()->where('status', Status::DRAFT->value)->count()), 'bx-edit', 'bg-amber-50 text-amber-600'];
 
         return [
@@ -217,7 +219,7 @@ class ReportService
 
         $enrollments = $this->enrollmentQuery()
             ->with(['student.profile', 'student.assignment', 'institute', 'currentCertificates.course'])
-            ->withSum('payments', 'amount')
+            ->withTotals()
             ->orderByDesc('start_date')->orderByDesc('id')
             ->get();
 
@@ -273,7 +275,7 @@ class ReportService
         $certificates = $this->certificateQuery()
             ->whereNotNull('course_id')
             ->whereHas('enrollment', fn (Builder $e) => $this->applyEnrollmentFilters($e))
-            ->with(['course' => fn ($q) => $q->withTrashed(), 'enrollment' => fn ($q) => $q->withSum('payments', 'amount')])
+            ->with(['course' => fn ($q) => $q->withTrashed(), 'enrollment' => fn ($q) => $q->withTotals()])
             ->get(['id', 'course_id', 'student_enrollment_id', 'type', 'status']);
 
         $rows = $certificates->groupBy('course_id')->map(function (Collection $certs) {
@@ -510,85 +512,116 @@ class ReportService
         ];
     }
 
+    /** Money that changed hands: receipts (in) and refunds (out). */
     protected function collections(): array
     {
-        $payments = $this->paymentQuery()->with('receiver:id,name')->get(['id', 'amount', 'paid_on', 'method', 'received_by']);
-        $total = (float) $payments->sum('amount');
+        $payments = $this->paymentQuery()->cash()->with('receiver:id,name')->get(['id', 'type', 'flow', 'amount', 'paid_on', 'method', 'received_by']);
+        $in = (float) $payments->where('flow', TransactionType::FLOW_IN)->sum('amount');
+        $out = (float) $payments->where('flow', TransactionType::FLOW_OUT)->sum('amount');
         $code = Money::code();
 
         $group = fn (Collection $groups, string $label) => $groups->map(fn (Collection $items, $key) => [
             $label => (string) $key,
             'count' => number_format($items->count()),
-            'amount' => $this->amount($items->sum('amount')),
-            'share' => $total > 0 ? round($items->sum('amount') * 100 / $total, 1).'%' : '',
+            'in' => $this->amount($items->where('flow', TransactionType::FLOW_IN)->sum('amount')),
+            'out' => $this->amount($items->where('flow', TransactionType::FLOW_OUT)->sum('amount')),
+            'net' => $this->amount($items->sum(fn ($p) => $p->signedAmount())),
         ])->values()->all();
 
         $byMethod = $payments->groupBy(fn ($p) => $p->method?->label() ?? 'Other')->sortByDesc(fn ($i) => $i->sum('amount'));
         $byCollector = $payments->groupBy(fn ($p) => $p->receiver?->name ?? 'Unknown')->sortByDesc(fn ($i) => $i->sum('amount'));
         $byDay = $payments->sortByDesc('paid_on')->groupBy(fn ($p) => $p->paid_on?->format('d M Y') ?? '');
 
-        $totals = fn (string $label) => [$label => 'Total', 'count' => number_format($payments->count()), 'amount' => $this->amount($total), 'share' => $total > 0 ? '100%' : ''];
-        $columns = fn (string $key, string $label) => [$key => $label, 'count' => 'Payments', 'amount' => "Amount ({$code})", 'share' => 'Share'];
+        $totals = fn (string $label) => [$label => 'Total', 'count' => number_format($payments->count()),
+            'in' => $this->amount($in), 'out' => $this->amount($out), 'net' => $this->amount($in - $out)];
+        $columns = fn (string $key, string $label) => [$key => $label, 'count' => 'Transactions',
+            'in' => "In ({$code})", 'out' => 'Out (refunds)', 'net' => 'Net'];
+        $numeric = ['count', 'in', 'out', 'net'];
 
+        $receipts = $payments->where('flow', TransactionType::FLOW_IN)->count();
         $days = max(1, $byDay->count());
 
         return [
             'tiles' => [
-                ['Collected', Money::format($total), 'bx-wallet', 'bg-emerald-50 text-emerald-600'],
-                ['Payments', number_format($payments->count()), 'bx-receipt', 'bg-indigo-50 text-indigo-600'],
-                ['Average payment', Money::format($payments->count() ? $total / $payments->count() : 0), 'bx-calculator', 'bg-sky-50 text-sky-600'],
-                ['Average per day', Money::format($total / $days), 'bx-calendar', 'bg-amber-50 text-amber-600'],
+                ['Collected (in)', Money::format($in), 'bx-down-arrow-circle', 'bg-emerald-50 text-emerald-600'],
+                ['Refunded (out)', Money::format($out), 'bx-up-arrow-circle', 'bg-red-50 text-red-600'],
+                ['Net collection', Money::format($in - $out), 'bx-wallet', 'bg-indigo-50 text-indigo-600'],
+                ['Average receipt', Money::format($receipts ? $in / $receipts : 0), 'bx-calculator', 'bg-sky-50 text-sky-600'],
             ],
             'tables' => [
-                ['title' => 'By payment method', 'columns' => $columns('method', 'Method'), 'numeric' => ['count', 'amount', 'share'],
+                ['title' => 'By payment method', 'columns' => $columns('method', 'Method'), 'numeric' => $numeric,
                     'rows' => $group($byMethod, 'method'), 'totals' => $totals('method'), 'paginate' => false],
-                ['title' => 'By collector', 'columns' => $columns('collector', 'Collected by'), 'numeric' => ['count', 'amount', 'share'],
+                ['title' => 'By collector', 'columns' => $columns('collector', 'Received / paid by'), 'numeric' => $numeric,
                     'rows' => $group($byCollector, 'collector'), 'totals' => $totals('collector'), 'paginate' => false],
-                ['title' => 'By day', 'columns' => $columns('day', 'Date'), 'numeric' => ['count', 'amount', 'share'],
+                ['title' => 'By day (average net per day: '.Money::format(($in - $out) / $days).')', 'columns' => $columns('day', 'Date'), 'numeric' => $numeric,
                     'rows' => $group($byDay, 'day'), 'totals' => $totals('day'), 'paginate' => true],
             ],
         ];
     }
 
+    /** Fees still owed (cancelled enrollments too, when their due was kept) and refunds still to pay. */
     protected function dues(): array
     {
-        $enrollments = $this->enrollmentQuery()
-            ->where('status', '!=', EnrollmentStatus::CANCELLED->value)
+        $all = $this->enrollmentQuery()
             ->with(['student.profile', 'student.assignment', 'institute', 'currentCertificates.course'])
-            ->withSum('payments', 'amount')
-            ->get()
-            ->filter(fn (StudentEnrollment $e) => $e->due() > 0)
-            ->sortByDesc(fn ($e) => $e->due())
-            ->values();
+            ->withTotals()
+            ->get();
+
+        $enrollments = $all->filter(fn (StudentEnrollment $e) => $e->due() > 0)->sortByDesc(fn ($e) => $e->due())->values();
+        $refunds = $all->filter(fn (StudentEnrollment $e) => $e->refundPayable() > 0)->sortByDesc(fn ($e) => $e->refundPayable())->values();
 
         $rows = $enrollments->map(fn (StudentEnrollment $e) => $this->studentCells($e) + [
             'course' => $this->courseName($e),
             'start' => $e->start_date?->format('d M Y') ?? '',
+            'status' => $e->status?->label() ?? '',
             'payable' => $this->amount($e->payable()),
             'paid' => $this->amount($e->paid()),
             'due' => $this->amount($e->due()),
         ])->all();
 
+        $refundRows = $refunds->map(fn (StudentEnrollment $e) => $this->studentCells($e) + [
+            'course' => $this->courseName($e),
+            'paid' => $this->amount($e->paid()),
+            'requested' => $this->amount($e->refundRequested()),
+            'refunded' => $this->amount($e->refunded()),
+            'payable' => $this->amount($e->refundPayable()),
+        ])->all();
+
         $due = $enrollments->sum(fn ($e) => $e->due());
         $paid = $enrollments->sum(fn ($e) => $e->paid());
         $payable = $enrollments->sum(fn ($e) => $e->payable());
+        $refundPayable = $refunds->sum(fn ($e) => $e->refundPayable());
 
         return [
             'tiles' => [
                 ['Total due', Money::format($due), 'bx-error-circle', 'bg-red-50 text-red-600'],
                 ['Students with dues', number_format($enrollments->count()), 'bx-user-x', 'bg-amber-50 text-amber-600'],
                 ['Already paid', Money::format($paid), 'bx-wallet', 'bg-emerald-50 text-emerald-600'],
-                ['Largest due', Money::format($enrollments->first()?->due() ?? 0), 'bx-trending-up', 'bg-indigo-50 text-indigo-600'],
+                ['Refund payable', Money::format($refundPayable), 'bx-revision', 'bg-violet-50 text-violet-600'],
             ],
-            'tables' => [[
-                'title' => 'Students who owe part of their fee (by enrollment start date; cancelled left out)',
-                'columns' => ['student_id' => 'Student ID', 'name' => 'Name', 'phone' => 'Phone', 'serial' => 'Serial', 'reg' => 'Reg. No', 'roll' => 'Roll No',
-                    'course' => 'Course', 'start' => 'Start', 'payable' => 'Payable ('.Money::code().')', 'paid' => 'Paid', 'due' => 'Due'],
-                'numeric' => ['payable', 'paid', 'due'],
-                'rows' => $rows,
-                'totals' => ['student_id' => 'Total', 'payable' => $this->amount($payable), 'paid' => $this->amount($paid), 'due' => $this->amount($due)],
-                'paginate' => true,
-            ]],
+            'tables' => [
+                [
+                    'title' => 'Students who owe fees (by enrollment start date; cancelled ones whose due was kept are included)',
+                    'columns' => ['student_id' => 'Student ID', 'name' => 'Name', 'phone' => 'Phone', 'serial' => 'Serial', 'reg' => 'Reg. No', 'roll' => 'Roll No',
+                        'course' => 'Course', 'start' => 'Start', 'status' => 'Status', 'payable' => 'Fees ('.Money::code().')', 'paid' => 'Paid', 'due' => 'Due'],
+                    'numeric' => ['payable', 'paid', 'due'],
+                    'rows' => $rows,
+                    'totals' => ['student_id' => 'Total', 'payable' => $this->amount($payable), 'paid' => $this->amount($paid), 'due' => $this->amount($due)],
+                    'paginate' => true,
+                ],
+                [
+                    'title' => 'Refunds still to pay back',
+                    'columns' => ['student_id' => 'Student ID', 'name' => 'Name', 'phone' => 'Phone', 'serial' => 'Serial', 'reg' => 'Reg. No', 'roll' => 'Roll No',
+                        'course' => 'Course', 'paid' => 'Paid ('.Money::code().')', 'requested' => 'Refund requested', 'refunded' => 'Refunded', 'payable' => 'Refund payable'],
+                    'numeric' => ['paid', 'requested', 'refunded', 'payable'],
+                    'rows' => $refundRows,
+                    'totals' => ['student_id' => 'Total', 'paid' => $this->amount($refunds->sum(fn ($e) => $e->paid())),
+                        'requested' => $this->amount($refunds->sum(fn ($e) => $e->refundRequested())),
+                        'refunded' => $this->amount($refunds->sum(fn ($e) => $e->refunded())),
+                        'payable' => $this->amount($refundPayable)],
+                    'paginate' => false,
+                ],
+            ],
         ];
     }
 
@@ -623,7 +656,7 @@ class ReportService
             ->when($f['type'], fn ($q, $t) => $q->where('type', $t->value));
     }
 
-    /** Payments (voided ones left out) by date, institute and course. */
+    /** Transactions (voided ones left out) by date, institute and course. */
     protected function paymentQuery(bool $withDates = true): Builder
     {
         $f = $this->filters;

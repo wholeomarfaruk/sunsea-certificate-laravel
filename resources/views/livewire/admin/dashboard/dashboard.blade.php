@@ -98,7 +98,7 @@
             @if ($payments)
                 <a href="{{ route('admin.payments.index') }}" wire:navigate class="{{ $card }} p-5 hover:border-indigo-300 transition">
                     <div class="flex items-center justify-between">
-                        <p class="text-sm font-medium text-gray-500">Collected this month</p>
+                        <p class="text-sm font-medium text-gray-500">Collected this month <span class="text-xs text-gray-400">(net)</span></p>
                         <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.7 0-3 .9-3 2s1.3 2 3 2 3 .9 3 2-1.3 2-3 2m0-8c1.1 0 2.1.4 2.6 1M12 8V7m0 1v8m0 0v1m0-1c-1.1 0-2.1-.4-2.6-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         </span>
@@ -132,7 +132,7 @@
                 @include('livewire.admin.dashboard.partials.trend', [
                     'id' => 'payments',
                     'title' => 'Payments collected',
-                    'subtitle' => 'Per month, last 12 months · ' . \App\Support\Money::code(),
+                    'subtitle' => 'Net of refunds, per month, last 12 months · ' . \App\Support\Money::code(),
                     'labels' => $months,
                     'values' => $payments['per_month'],
                     'money' => true,
@@ -242,7 +242,7 @@
             <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                 <div>
                     <h2 class="text-sm font-semibold text-gray-900">Recent payments</h2>
-                    <p class="text-xs text-gray-400">Latest money received</p>
+                    <p class="text-xs text-gray-400">Latest money received and refunded</p>
                 </div>
                 <a href="{{ route('admin.payments.index') }}" wire:navigate class="text-xs font-medium text-indigo-600 hover:text-indigo-700">View all →</a>
             </div>
@@ -259,10 +259,13 @@
                     <tbody class="divide-y divide-gray-100">
                         @forelse ($payments['recent'] as $payment)
                             <tr>
-                                <td class="px-6 py-3 text-gray-900">{{ $payment->enrollment?->student?->profile?->display_name ?? '—' }}</td>
+                                <td class="px-6 py-3 text-gray-900">
+                                    {{ $payment->enrollment?->student?->profile?->display_name ?? '—' }}
+                                    <p class="text-xs text-gray-400">{{ $payment->type->label() }} · <span class="font-mono">{{ $payment->trx_no }}</span></p>
+                                </td>
                                 <td class="px-6 py-3 text-gray-500">{{ $payment->paid_on?->format('d M Y') }}</td>
                                 <td class="px-6 py-3 text-gray-500">{{ $payment->method?->label() ?? '—' }}</td>
-                                <td class="px-6 py-3 text-right font-medium text-gray-900 tabular-nums">{{ $money($payment->amount) }}</td>
+                                <td class="px-6 py-3 text-right font-medium tabular-nums {{ $payment->flow === 'out' ? 'text-red-600' : 'text-gray-900' }}">{{ $payment->flow === 'out' ? '−' : '' }}{{ $money($payment->amount) }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="4" class="px-6 py-8 text-center text-gray-400">No payments yet.</td></tr>

@@ -8,7 +8,7 @@ use App\Services\PaymentReceiptPdf;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Money receipt PDF of a payment: download (or ?preview=1 to open in the browser). */
+/** Voucher PDF of a transaction (receipt, fee, discount, refund…): download, or ?preview=1 to open in the browser. */
 class PaymentReceiptController extends Controller
 {
     public function __invoke(Request $request, EnrollmentPayment $payment, PaymentReceiptPdf $receipt): Response

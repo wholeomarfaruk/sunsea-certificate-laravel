@@ -4,6 +4,7 @@ namespace App\Livewire\Admin\Students;
 
 use App\Enums\Certificate\Type;
 use App\Enums\Payment\Method;
+use App\Enums\Payment\TransactionType as T;
 use App\Enums\Student\EnrollmentStatus;
 use App\Models\EnrollmentPayment;
 use App\Models\Institute;
@@ -15,12 +16,18 @@ use App\Support\Money;
 use App\Support\Payments;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 /**
  * Admin → Students → View. Student details, enrollments (add / edit in a
- * modal) with their fee and payments, and the current certificates of each
- * enrollment.
+ * modal) with their fees, payments and refunds, and the current certificates
+ * of each enrollment.
+ *
+ * Money is kept as transactions (see TransactionType and PaymentService):
+ * a new enrollment's course fee and discount become Course Fee and Discount
+ * entries; cancelling asks whether the due is kept or closed, and can record
+ * a refund request.
  */
 class StudentShow extends Component
 {
@@ -45,14 +52,22 @@ class StudentShow extends Component
 
     public string $enrollment_status = 'active';
 
+    /* Course fee and discount: only when adding an enrollment */
     public string $fee = '';
 
     public string $discount = '';
 
-    /* Payment modal */
+    /* On cancelling: keep the due or close it, and an optional refund request */
+    public string $cancel_due = 'keep';
+
+    public string $refund_amount = '';
+
+    /* Transaction modal (fee, discount, receipt, close due, refunds) */
     public bool $paymentModal = false;
 
     public ?int $paymentEnrollmentId = null;
+
+    public string $txType = 'receipt';
 
     public string $amount = '';
 
@@ -101,14 +116,17 @@ class StudentShow extends Component
         $this->start_date = (string) $enrollment->start_date?->format('Y-m-d');
         $this->end_date = (string) $enrollment->end_date?->format('Y-m-d');
         $this->enrollment_status = $enrollment->status?->value ?? 'active';
-        $this->fee = (float) $enrollment->fee > 0 ? (string) (float) $enrollment->fee : '';
-        $this->discount = (float) $enrollment->discount > 0 ? (string) (float) $enrollment->discount : '';
         $this->enrollmentModal = true;
     }
 
-    public function saveEnrollment(): void
+    public function saveEnrollment(PaymentService $payments): void
     {
         abort_unless(auth()->user()->can('student.edit'), 403);
+
+        $existing = $this->enrollmentId ? $this->findEnrollment($this->enrollmentId) : null;
+        $wasCancelled = $existing?->isCancelled() ?? false;
+        $cancelling = $this->enrollment_status === EnrollmentStatus::CANCELLED->value && ! $wasCancelled;
+        $feeFields = ! $existing && Payments::canEditFee();
 
         $validated = $this->validate([
             'institute_id' => ['nullable', 'integer', 'exists:institutes,id'],
@@ -118,9 +136,13 @@ class StudentShow extends Component
             'start_date' => ['nullable', 'date'],
             'end_date' => array_filter(['nullable', 'date', $this->start_date !== '' ? 'after_or_equal:start_date' : null]),
             'enrollment_status' => ['required', Rule::in(EnrollmentStatus::values())],
-            ...(Payments::canEditFee() ? [
+            ...($feeFields ? [
                 'fee' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
                 'discount' => ['nullable', 'numeric', 'min:0', 'lte:fee'],
+            ] : []),
+            ...($cancelling ? [
+                'cancel_due' => ['required', Rule::in(['keep', 'close'])],
+                'refund_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             ] : []),
         ], [
             'discount.lte' => 'The discount cannot be more than the course fee.',
@@ -130,7 +152,15 @@ class StudentShow extends Component
             'roll_no' => 'roll number',
             'reg_no' => 'registration number',
             'enrollment_status' => 'status',
+            'refund_amount' => 'refund amount',
         ]);
+
+        // A closed due or refunds belong to the cancellation: void them before un-cancelling.
+        if ($wasCancelled && ! $this->isCancelledStatus() && $existing->hasCancellationEntries()) {
+            $this->addError('enrollment_status', 'This enrollment has a closed due or refunds. Void those entries first, then change the status.');
+
+            return;
+        }
 
         $data = [
             'institute_id' => $validated['institute_id'] ?: null,
@@ -139,20 +169,45 @@ class StudentShow extends Component
             'reg_no' => trim($this->reg_no) ?: null,
             'start_date' => $this->start_date ?: null,
             'end_date' => $this->end_date ?: null,
-            'status' => $this->enrollment_status,
+            // When cancelling, the fees go in first and the status changes after them.
+            'status' => $cancelling ? ($existing?->status?->value ?? EnrollmentStatus::ACTIVE->value) : $this->enrollment_status,
         ];
 
-        // Fee and discount change only for users who may collect payments while
-        // payments are on; otherwise the stored values are kept as they are.
-        DB::transaction(function () use ($data) {
-            $enrollment = $this->enrollmentId
-                ? tap($this->findEnrollment($this->enrollmentId))->update($data)
-                : $this->student()->enrollments()->create($data);
+        $errorField = 'fee';
+        try {
+            DB::transaction(function () use ($existing, $data, $feeFields, $cancelling, $payments, &$errorField) {
+                $enrollment = $existing
+                    ? tap($existing)->update($data)
+                    : $this->student()->enrollments()->create($data);
 
-            if (Payments::canEditFee()) {
-                app(PaymentService::class)->setFee($enrollment, (float) $this->fee, (float) $this->discount);
-            }
-        });
+                if ($feeFields) {
+                    if ((float) $this->fee > 0) {
+                        $payments->record(T::COURSE_FEE, $enrollment, ['amount' => $this->fee]);
+                    }
+                    $errorField = 'discount';
+                    if ((float) $this->discount > 0) {
+                        $payments->record(T::DISCOUNT, $enrollment, ['amount' => $this->discount]);
+                    }
+                }
+
+                if ($cancelling) {
+                    $enrollment->update(['status' => EnrollmentStatus::CANCELLED->value]);
+
+                    $errorField = 'cancel_due';
+                    if ($this->cancel_due === 'close' && Payments::canRecord(T::ENROLLMENT_CANCELLED) && $enrollment->fresh()->due() > 0) {
+                        $payments->record(T::ENROLLMENT_CANCELLED, $enrollment, ['note' => 'Due closed on cancelling']);
+                    }
+                    $errorField = 'refund_amount';
+                    if ((float) $this->refund_amount > 0 && Payments::canRecord(T::REFUND_REQUEST)) {
+                        $payments->record(T::REFUND_REQUEST, $enrollment, ['amount' => $this->refund_amount]);
+                    }
+                }
+            });
+        } catch (ValidationException $e) {
+            $this->addError($errorField, collect($e->errors())->flatten()->first());
+
+            return;
+        }
         $message = $this->enrollmentId ? 'Enrollment updated' : 'Enrollment added';
 
         $this->enrollmentModal = false;
@@ -160,12 +215,17 @@ class StudentShow extends Component
         $this->dispatch('toast', ['type' => 'success', 'message' => $message]);
     }
 
+    protected function isCancelledStatus(): bool
+    {
+        return $this->enrollment_status === EnrollmentStatus::CANCELLED->value;
+    }
+
     public function deleteEnrollment(int $id): void
     {
         abort_unless(auth()->user()->can('student.edit'), 403);
 
         $enrollment = $this->findEnrollment($id);
-        if ($enrollment->certificates()->exists() || $enrollment->payments()->exists()) {
+        if ($enrollment->certificates()->exists() || $enrollment->transactions()->exists()) {
             $this->dispatch('toast', ['type' => 'error', 'message' => 'This enrollment has certificates or payments and cannot be deleted.']);
 
             return;
@@ -177,35 +237,45 @@ class StudentShow extends Component
 
     /* ───────────────────────── Payments ───────────────────────── */
 
-    public function collectPayment(int $enrollmentId): void
+    /** Opens the transaction modal: receipt, a fee, discount, close due, refund request or refund. */
+    public function openTransaction(int $enrollmentId, string $type): void
     {
-        abort_unless(Payments::enabled() && auth()->user()->can('payment.collect'), 403);
+        $type = T::tryFrom($type) ?? abort(404);
+        abort_unless(Payments::canRecord($type), 403);
 
         $enrollment = $this->findEnrollment($enrollmentId);
         $this->resetPaymentForm();
         $this->paymentEnrollmentId = $enrollment->id;
-        $this->amount = $enrollment->due() > 0 ? (string) $enrollment->due() : '';
+        $this->txType = $type->value;
+        $suggested = match ($type) {
+            T::RECEIPT, T::ENROLLMENT_CANCELLED => $enrollment->due(),
+            T::REFUND_REQUEST => $enrollment->refundable(),
+            T::REFUND => $enrollment->refundPayable(),
+            default => 0,
+        };
+        $this->amount = $suggested > 0 ? (string) $suggested : '';
         $this->paid_on = local_time(now())->format('Y-m-d');
         $this->paymentModal = true;
     }
 
     public function savePayment(PaymentService $payments): void
     {
-        abort_unless(Payments::enabled() && auth()->user()->can('payment.collect'), 403);
+        $type = T::tryFrom($this->txType) ?? abort(404);
+        abort_unless(Payments::canRecord($type), 403);
 
         $this->validate([
-            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
+            'amount' => $type === T::ENROLLMENT_CANCELLED ? ['nullable'] : ['required', 'numeric', 'gt:0', 'max:9999999999'],
             'paid_on' => ['required', 'date', 'before_or_equal:'.local_time(now())->format('Y-m-d')],
-            'method' => ['required', Rule::in(Method::values())],
+            'method' => $type->movesMoney() ? ['required', Rule::in(Method::values())] : ['nullable'],
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:255'],
         ], [
-            'paid_on.before_or_equal' => 'The payment date cannot be in the future.',
+            'paid_on.before_or_equal' => 'The date cannot be in the future.',
         ], [
-            'paid_on' => 'payment date',
+            'paid_on' => 'date',
         ]);
 
-        $payment = $payments->collect($this->findEnrollment((int) $this->paymentEnrollmentId), [
+        $entry = $payments->record($type, $this->findEnrollment((int) $this->paymentEnrollmentId), [
             'amount' => $this->amount,
             'paid_on' => $this->paid_on,
             'method' => $this->method,
@@ -215,7 +285,7 @@ class StudentShow extends Component
 
         $this->paymentModal = false;
         $this->resetPaymentForm();
-        $this->dispatch('toast', ['type' => 'success', 'message' => Money::format($payment->amount).' collected · '.$payment->receipt_no]);
+        $this->dispatch('toast', ['type' => 'success', 'message' => $type->label().' '.Money::format($entry->amount).' · '.$entry->trx_no]);
     }
 
     public function voidPayment(int $paymentId, PaymentService $payments): void
@@ -224,14 +294,21 @@ class StudentShow extends Component
 
         $payment = EnrollmentPayment::whereHas('enrollment.student', fn ($q) => $q->where('profile_id', $this->profile->id))
             ->findOrFail($paymentId);
-        $payments->void($payment);
 
-        $this->dispatch('toast', ['type' => 'success', 'message' => "Payment {$payment->receipt_no} voided"]);
+        try {
+            $payments->void($payment);
+        } catch (ValidationException $e) {
+            $this->dispatch('toast', ['type' => 'error', 'message' => collect($e->errors())->flatten()->first()]);
+
+            return;
+        }
+
+        $this->dispatch('toast', ['type' => 'success', 'message' => "{$payment->type->label()} {$payment->trx_no} voided"]);
     }
 
     protected function resetPaymentForm(): void
     {
-        $this->reset(['paymentEnrollmentId', 'amount', 'paid_on', 'method', 'reference', 'note']);
+        $this->reset(['paymentEnrollmentId', 'txType', 'amount', 'paid_on', 'method', 'reference', 'note']);
         $this->resetValidation();
     }
 
@@ -243,7 +320,7 @@ class StudentShow extends Component
 
     protected function resetEnrollmentForm(): void
     {
-        $this->reset(['enrollmentId', 'institute_id', 'serial_no', 'roll_no', 'reg_no', 'start_date', 'end_date', 'enrollment_status', 'fee', 'discount']);
+        $this->reset(['enrollmentId', 'institute_id', 'serial_no', 'roll_no', 'reg_no', 'start_date', 'end_date', 'enrollment_status', 'fee', 'discount', 'cancel_due', 'refund_amount']);
         $this->resetValidation();
     }
 
@@ -256,7 +333,7 @@ class StudentShow extends Component
             ? $student->enrollments()
                 ->with([
                     'institute', 'currentCertificates.course', 'currentCertificates.template',
-                    'payments' => fn ($q) => $q->with('receiver:id,name')->orderByDesc('paid_on')->orderByDesc('id'),
+                    'transactions' => fn ($q) => $q->with('receiver:id,name')->orderByDesc('paid_on')->orderByDesc('id'),
                 ])
                 ->withCount('certificates')
                 ->latest()
@@ -274,9 +351,14 @@ class StudentShow extends Component
             'enrollmentStatuses' => EnrollmentStatus::cases(),
             'certificateTypes' => Type::cases(),
             'paymentMethods' => Method::cases(),
+            'feeTypes' => T::fees(),
             'paymentsEnabled' => Payments::enabled(),
             'canEditFee' => Payments::canEditFee(),
+            'canCloseDue' => Payments::canRecord(T::ENROLLMENT_CANCELLED),
+            'canRefund' => Payments::canRecord(T::REFUND_REQUEST),
             'paymentEnrollment' => $this->paymentEnrollmentId ? $enrollments->firstWhere('id', $this->paymentEnrollmentId) : null,
+            'editingEnrollment' => $this->enrollmentId ? $enrollments->firstWhere('id', $this->enrollmentId) : null,
+            'txTypeEnum' => T::tryFrom($this->txType) ?? T::RECEIPT,
         ])->layout('layouts.admin.admin');
     }
 }

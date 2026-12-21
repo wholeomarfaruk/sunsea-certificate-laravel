@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\Payment\TransactionType as T;
 use App\Models\EnrollmentPayment;
 use App\Models\Setting;
 use App\Models\StudentProfile;
@@ -10,8 +11,10 @@ use App\Support\Money;
 use FPDF;
 
 /**
- * Money receipt for one enrollment payment, on A5 portrait. A voided
- * (deleted) payment prints with a VOID watermark.
+ * Voucher for one enrollment transaction, on A5 portrait: money receipt,
+ * fee voucher (course, exam, re-issue…), discount, enrollment cancelled,
+ * refund request or refund voucher. The balances printed are as they stood
+ * right after this transaction. A voided entry prints with a VOID stamp.
  */
 class PaymentReceiptPdf
 {
@@ -25,7 +28,7 @@ class PaymentReceiptPdf
 
     public function filename(EnrollmentPayment $payment): string
     {
-        return 'receipt-'.strtolower((string) $payment->receipt_no).'.pdf';
+        return str_replace('_', '-', $payment->type->value).'-'.strtolower((string) $payment->trx_no).'.pdf';
     }
 
     public function pdf(EnrollmentPayment $payment): string
@@ -38,7 +41,7 @@ class PaymentReceiptPdf
         $this->pdf->SetMargins(self::LEFT, 12, self::LEFT);
         $this->pdf->SetAutoPageBreak(false);
         $this->pdf->SetCreator($this->text((string) config('app.name')));
-        $this->pdf->SetTitle($this->text('Money receipt '.$payment->receipt_no));
+        $this->pdf->SetTitle($this->text(ucwords(strtolower($payment->type->documentTitle())).' '.$payment->trx_no));
         $this->pdf->AddPage();
 
         try {
@@ -47,7 +50,11 @@ class PaymentReceiptPdf
             // Who paid, for what.
             $course = $enrollment?->currentCertificates->first()?->course?->name;
             $this->rows([
-                ['Received from', $profile?->display_name],
+                [match ($payment->type) {
+                    T::RECEIPT => 'Received from',
+                    T::REFUND => 'Paid to',
+                    default => 'Student',
+                }, $profile?->display_name],
                 ['Student ID', $profile?->codeFor(StudentProfile::PROFILE_TYPE)],
                 ['Course', $course],
                 ['Institute', $enrollment?->institute?->name],
@@ -57,7 +64,8 @@ class PaymentReceiptPdf
             $this->amount($payment);
 
             $this->rows([
-                ['Payment method', $payment->method->label()],
+                ['Type', $payment->type->label()],
+                ['Payment method', $payment->method?->label()],
                 ['Reference', $payment->reference],
                 ['Note', $payment->note],
             ]);
@@ -111,11 +119,11 @@ class PaymentReceiptPdf
         $pdf->SetXY(self::LEFT, 31);
         $pdf->SetFont('Helvetica', 'B', 13);
         $pdf->SetTextColor(55, 48, 163);
-        $pdf->Cell(self::WIDTH, 7, 'MONEY RECEIPT', 0, 1, 'C');
+        $pdf->Cell(self::WIDTH, 7, $this->text($payment->type->documentTitle()), 0, 1, 'C');
 
         $pdf->SetFont('Helvetica', '', 9);
         $pdf->SetTextColor(75, 85, 99);
-        $pdf->Cell(self::WIDTH / 2, 6, $this->text('Receipt no: '.$payment->receipt_no));
+        $pdf->Cell(self::WIDTH / 2, 6, $this->text('Trx no: '.$payment->trx_no));
         $pdf->Cell(self::WIDTH / 2, 6, $this->text('Date: '.$payment->paid_on?->format('d M Y')), 0, 1, 'R');
         $pdf->Ln(2);
     }
@@ -151,7 +159,7 @@ class PaymentReceiptPdf
         $pdf->SetXY(self::LEFT + 4, $y + 2.5);
         $pdf->SetFont('Helvetica', '', 8);
         $pdf->SetTextColor(75, 85, 99);
-        $pdf->Cell(40, 5, 'Amount received');
+        $pdf->Cell(40, 5, $this->text($payment->type->amountLabel()));
         $pdf->SetFont('Helvetica', 'B', 15);
         $pdf->SetTextColor(55, 48, 163);
         $pdf->Cell(self::WIDTH - 48, 6, $this->text(Money::plain($payment->amount)), 0, 1, 'R');
@@ -164,7 +172,7 @@ class PaymentReceiptPdf
         $pdf->SetY($y + 22);
     }
 
-    /** Fee, discount, paid so far (up to and including this receipt) and due after it. */
+    /** Balances right after this transaction: fees, discount, paid, closed, due and refunds. */
     protected function summary(EnrollmentPayment $payment): void
     {
         $enrollment = $payment->enrollment;
@@ -172,12 +180,34 @@ class PaymentReceiptPdf
             return;
         }
 
-        $paidToDate = (float) $enrollment->payments()
+        // Transactions up to and including this one; a voided entry counts as it stood when it was given.
+        $upTo = $enrollment->transactions()
             ->where(fn ($q) => $q->where('paid_on', '<', $payment->paid_on)
                 ->orWhere(fn ($q) => $q->where('paid_on', $payment->paid_on)->where('id', '<=', $payment->id)))
-            ->sum('amount');
+            ->get(['type', 'amount']);
         if ($payment->trashed()) {
-            $paidToDate += (float) $payment->amount; // as it stood when the receipt was given
+            $upTo->push($payment);
+        }
+        $sum = fn (T ...$types) => (float) $upTo->filter(fn ($t) => in_array($t->type, $types, true))->sum('amount');
+
+        $fees = $sum(...T::fees());
+        $discount = $sum(T::DISCOUNT);
+        $paid = $sum(T::RECEIPT);
+        $closed = $sum(T::ENROLLMENT_CANCELLED);
+        $requested = $sum(T::REFUND_REQUEST);
+        $refunded = $sum(T::REFUND);
+
+        $lines = array_values(array_filter([
+            ['Fees', $fees],
+            $discount > 0 ? ['Discount', $discount] : null,
+            ['Paid to date', $paid],
+            $closed > 0 ? ['Due closed', $closed] : null,
+            ['Due', max(0, $fees - $discount - $paid - $closed)],
+        ]));
+        if ($requested > 0) {
+            $lines[] = ['Refund requested', $requested];
+            $lines[] = ['Refunded', $refunded];
+            $lines[] = ['Refund payable', max(0, $requested - $refunded)];
         }
 
         $pdf = $this->pdf;
@@ -185,19 +215,13 @@ class PaymentReceiptPdf
         $pdf->SetDrawColor(229, 231, 235);
         $labelW = self::WIDTH - 45;
 
-        $lines = [
-            ['Course fee', $enrollment->fee],
-            ['Discount', $enrollment->discount],
-            ['Paid to date', $paidToDate],
-            ['Due', max(0, $enrollment->payable() - $paidToDate)],
-        ];
-        foreach ($lines as $i => [$label, $value]) {
-            $last = $i === count($lines) - 1;
-            $pdf->SetFont('Helvetica', $last ? 'B' : '', 8.5);
-            $pdf->SetTextColor($last ? 17 : 75, $last ? 24 : 85, $last ? 39 : 99);
+        foreach ($lines as [$label, $value]) {
+            $bold = in_array($label, ['Due', 'Refund payable'], true);
+            $pdf->SetFont('Helvetica', $bold ? 'B' : '', 8.5);
+            $pdf->SetTextColor($bold ? 17 : 75, $bold ? 24 : 85, $bold ? 39 : 99);
             $pdf->SetFillColor(249, 250, 251);
-            $pdf->Cell($labelW, 6.5, ' '.$this->text($label), 1, 0, 'L', $last);
-            $pdf->Cell(45, 6.5, $this->text(Money::plain($value)).' ', 1, 1, 'R', $last);
+            $pdf->Cell($labelW, 6, ' '.$this->text($label), 1, 0, 'L', $bold);
+            $pdf->Cell(45, 6, $this->text(Money::plain($value)).' ', 1, 1, 'R', $bold);
         }
     }
 
@@ -213,14 +237,19 @@ class PaymentReceiptPdf
         $pdf->SetFont('Helvetica', '', 8);
         $pdf->SetTextColor(75, 85, 99);
         $pdf->SetXY(self::LEFT, $y + 1);
-        $pdf->Cell(45, 5, $this->fit('Received by: '.($payment->receiver?->name ?? '-'), 45), 0, 0, 'C');
+        $by = match ($payment->type) {
+            T::RECEIPT => 'Received by',
+            T::REFUND => 'Paid by',
+            default => 'Prepared by',
+        };
+        $pdf->Cell(45, 5, $this->fit($by.': '.($payment->receiver?->name ?? '-'), 45), 0, 0, 'C');
         $pdf->SetX(self::LEFT + self::WIDTH - 45);
         $pdf->Cell(45, 5, 'Authorised signature', 0, 0, 'C');
 
         $pdf->SetXY(self::LEFT, 196);
         $pdf->SetFont('Helvetica', '', 6.5);
         $pdf->SetTextColor(156, 163, 175);
-        $pdf->Cell(self::WIDTH, 4, $this->text('Printed '.local_time(now())->format('d M Y, h:i A').'  |  This is a computer generated receipt.'), 0, 0, 'C');
+        $pdf->Cell(self::WIDTH, 4, $this->text('Printed '.local_time(now())->format('d M Y, h:i A').'  |  This is a computer generated document.'), 0, 0, 'C');
     }
 
     /** Red "VOID" stamp in the free space below the summary (FPDF cannot draw see-through text). */

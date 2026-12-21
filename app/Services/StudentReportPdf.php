@@ -48,8 +48,7 @@ class StudentReportPdf
         $student = $profile->student()->first();
         $enrollments = $student
             ? $student->enrollments()
-                ->with(['institute', 'currentCertificates.course'])
-                ->withSum('payments', 'amount')
+                ->with(['institute', 'currentCertificates.course', 'transactions' => fn ($q) => $q->orderBy('paid_on')->orderBy('id')])
                 ->oldest()
                 ->get()
             : collect();
@@ -214,14 +213,17 @@ class StudentReportPdf
             ]));
             $pdf->Cell(self::WIDTH, 6, $this->fit($info, self::WIDTH), 0, 1);
 
-            // Fee and payments, when the payment system is on and a fee is set.
-            if (Payments::enabled() && ($enrollment->payable() > 0 || $enrollment->paid() > 0)) {
+            // Fees, payments and refunds, when the payment system is on and there are transactions.
+            $money = Payments::enabled() && $enrollment->transactions->isNotEmpty();
+            if ($money) {
                 $pdf->SetTextColor(55, 65, 81);
                 $pdf->Cell(self::WIDTH, 5.5, $this->fit(implode('   |   ', array_filter([
-                    'Fee: '.Money::plain($enrollment->fee),
-                    (float) $enrollment->discount > 0 ? 'Discount: '.Money::plain($enrollment->discount) : null,
+                    'Fees: '.Money::plain($enrollment->feeTotal()),
+                    $enrollment->discountTotal() > 0 ? 'Discount: '.Money::plain($enrollment->discountTotal()) : null,
                     'Paid: '.Money::plain($enrollment->paid()),
+                    $enrollment->closedAmount() > 0 ? 'Closed: '.Money::plain($enrollment->closedAmount()) : null,
                     'Due: '.Money::plain($enrollment->due()),
+                    $enrollment->refundRequested() > 0 ? 'Refund payable: '.Money::plain($enrollment->refundPayable()) : null,
                 ])), self::WIDTH), 0, 1);
             }
 
@@ -237,6 +239,23 @@ class StudentReportPdf
                 'No certificates yet.',
                 6,
             );
+
+            if ($money) {
+                $pdf->Ln(2);
+                $this->table(
+                    [['Trx no.', 28], ['Type', 40], ['Flow', 14], ['Date', 26], ['Method', 30], ['Amount', 42]],
+                    $enrollment->transactions->map(fn ($t) => [
+                        $t->trx_no,
+                        $t->type->label(),
+                        strtoupper($t->flow),
+                        $t->paid_on?->format('d M Y') ?? '-',
+                        $t->method?->label() ?? '-',
+                        ($t->flow === 'out' ? '- ' : '').Money::plain($t->amount),
+                    ])->all(),
+                    '-',
+                    6,
+                );
+            }
 
             $pdf->Ln(4);
         }

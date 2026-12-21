@@ -12,6 +12,7 @@ use App\Models\StudentProfile;
 use App\Support\Payments;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
 /**
@@ -117,31 +118,33 @@ class Dashboard extends Component
         ];
     }
 
+    /** Collected = net cash (receipts − refunds); due includes cancelled enrollments whose due was kept. */
     protected function paymentStats($months): array
     {
         $since = $months->first();
         $monthStart = now()->startOfMonth();
+        $net = fn ($query) => (float) $query->selectRaw(EnrollmentPayment::NET_SQL.' as net')->value('net');
 
-        $collected = EnrollmentPayment::where('paid_on', '>=', $since)
-            ->get(['paid_on', 'amount'])
+        $collected = EnrollmentPayment::cash()
+            ->where('paid_on', '>=', $since)
+            ->get(['paid_on', 'amount', 'flow'])
             ->groupBy(fn ($p) => $p->paid_on->format('Y-m'))
-            ->map(fn ($g) => round((float) $g->sum('amount'), 2));
+            ->map(fn ($g) => round((float) $g->sum(fn (EnrollmentPayment $p) => $p->signedAmount()), 2));
 
-        // Due = payable (fee − discount) minus what was paid, for every enrollment that still owes.
-        $due = StudentEnrollment::query()
-            ->where('status', '!=', EnrollmentStatus::CANCELLED->value)
-            ->withSum('payments', 'amount')
-            ->get(['id', 'fee', 'discount'])
-            ->sum(fn (StudentEnrollment $e) => $e->due());
+        $due = DB::query()
+            ->fromSub(StudentEnrollment::query()->selectRaw(StudentEnrollment::dueSql().' as due_amount')->toBase(), 'd')
+            ->where('due_amount', '>', 0)
+            ->sum('due_amount');
 
         return [
-            'this_month' => (float) EnrollmentPayment::where('paid_on', '>=', $monthStart)->sum('amount'),
-            'last_month' => (float) EnrollmentPayment::whereBetween('paid_on', [
+            'this_month' => $net(EnrollmentPayment::where('paid_on', '>=', $monthStart)),
+            'last_month' => $net(EnrollmentPayment::whereBetween('paid_on', [
                 $monthStart->copy()->subMonth(), $monthStart->copy()->subDay(),
-            ])->sum('amount'),
+            ])),
             'due' => (float) $due,
             'per_month' => $months->map(fn (CarbonInterface $m) => (float) ($collected[$m->format('Y-m')] ?? 0))->all(),
             'recent' => EnrollmentPayment::query()
+                ->cash()
                 ->with('enrollment.student.profile')
                 ->latest('paid_on')
                 ->latest('id')

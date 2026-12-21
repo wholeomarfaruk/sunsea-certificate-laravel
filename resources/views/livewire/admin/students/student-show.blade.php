@@ -13,7 +13,10 @@
         'paid' => ['Paid', 'bg-emerald-50 text-emerald-700 ring-emerald-600/20'],
         'partial' => ['Partly paid', 'bg-amber-50 text-amber-700 ring-amber-600/20'],
         'unpaid' => ['Unpaid', 'bg-red-50 text-red-700 ring-red-600/20'],
+        'closed' => ['Due closed', 'bg-gray-100 text-gray-700 ring-gray-500/20'],
     ];
+    $T = \App\Enums\Payment\TransactionType::class;
+    $txButton = 'inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-medium transition';
     $pdf = app(\App\Services\CertificatePdf::class);
     $typeIcons = ['test' => 'bx-clipboard', 'course' => 'bx-award', 'welder' => 'bx-wrench'];
 @endphp
@@ -154,7 +157,7 @@
                                     class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:bg-indigo-50 hover:text-indigo-600 transition">
                                     <i class="bx bx-edit text-lg"></i>
                                 </button>
-                                @if($enrollment->certificates_count === 0 && $enrollment->payments->isEmpty())
+                                @if($enrollment->certificates_count === 0 && $enrollment->transactions->isEmpty())
                                     <button type="button" title="Delete enrollment"
                                         @click="Swal.fire({
                                             title: 'Delete enrollment?', icon: 'warning', showCancelButton: true,
@@ -178,75 +181,129 @@
                         @endforeach
                     </div>
 
-                    {{-- Fee & payments --}}
+                    {{-- Fees, payments & refunds --}}
                     @php
+                        $feeTotal = $enrollment->feeTotal();
+                        $discountTotal = $enrollment->discountTotal();
                         $payable = $enrollment->payable();
                         $paidAmount = $enrollment->paid();
+                        $closedAmount = $enrollment->closedAmount();
                         $dueAmount = $enrollment->due();
+                        $refundRequested = $enrollment->refundRequested();
+                        $refundPayable = $enrollment->refundPayable();
                         $paymentStatus = $enrollment->paymentStatus();
+                        $cancelled = $enrollment->isCancelled();
+                        $transactions = $enrollment->transactions;
                     @endphp
                     @if($canViewPayments)
                     <div x-data="{ showPayments: false }" class="px-5 py-4 border-b border-gray-100">
-                        @if($payable <= 0 && $enrollment->payments->isEmpty())
+                        @if($feeTotal <= 0 && $transactions->isEmpty())
                             <div class="flex items-center justify-between gap-3">
-                                <p class="text-xs text-gray-400 flex items-center gap-1.5"><i class="bx bx-wallet text-base"></i> No course fee set for this enrollment.</p>
-                                @if($canEdit && $canEditFee)
-                                    <button type="button" wire:click="editEnrollment({{ $enrollment->id }})"
-                                        class="text-xs font-medium text-indigo-600 hover:underline">Set fee</button>
+                                <p class="text-xs text-gray-400 flex items-center gap-1.5"><i class="bx bx-wallet text-base"></i> No fee set for this enrollment.</p>
+                                @if($canCollect && ! $cancelled)
+                                    <button type="button" wire:click="openTransaction({{ $enrollment->id }}, 'course_fee')"
+                                        class="text-xs font-medium text-indigo-600 hover:underline">Add course fee</button>
                                 @endif
                             </div>
                         @else
                             <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
                                 <div>
-                                    <p class="text-[11px] uppercase tracking-wide text-gray-400">Fee</p>
+                                    <p class="text-[11px] uppercase tracking-wide text-gray-400">Fees</p>
                                     <p class="text-sm font-semibold text-gray-900">{{ \App\Support\Money::format($payable) }}</p>
-                                    @if((float) $enrollment->discount > 0)
-                                        <p class="text-[11px] text-gray-400">{{ \App\Support\Money::format($enrollment->fee) }} − {{ \App\Support\Money::format($enrollment->discount) }} discount</p>
+                                    @if($discountTotal > 0)
+                                        <p class="text-[11px] text-gray-400">{{ \App\Support\Money::format($feeTotal) }} − {{ \App\Support\Money::format($discountTotal) }} discount</p>
                                     @endif
                                 </div>
                                 <div>
                                     <p class="text-[11px] uppercase tracking-wide text-gray-400">Paid</p>
                                     <p class="text-sm font-semibold text-emerald-600">{{ \App\Support\Money::format($paidAmount) }}</p>
                                 </div>
+                                @if($closedAmount > 0)
+                                    <div>
+                                        <p class="text-[11px] uppercase tracking-wide text-gray-400">Closed</p>
+                                        <p class="text-sm font-semibold text-gray-500">{{ \App\Support\Money::format($closedAmount) }}</p>
+                                    </div>
+                                @endif
                                 <div>
                                     <p class="text-[11px] uppercase tracking-wide text-gray-400">Due</p>
                                     <p class="text-sm font-semibold {{ $dueAmount > 0 ? 'text-red-600' : 'text-gray-400' }}">{{ \App\Support\Money::format($dueAmount) }}</p>
                                 </div>
+                                @if($refundRequested > 0)
+                                    <div>
+                                        <p class="text-[11px] uppercase tracking-wide text-gray-400">Refund payable</p>
+                                        <p class="text-sm font-semibold {{ $refundPayable > 0 ? 'text-amber-600' : 'text-gray-400' }}">{{ \App\Support\Money::format($refundPayable) }}</p>
+                                        <p class="text-[11px] text-gray-400">{{ \App\Support\Money::format($enrollment->refunded()) }} of {{ \App\Support\Money::format($refundRequested) }} refunded</p>
+                                    </div>
+                                @endif
                                 @isset($paymentBadges[$paymentStatus])
                                     <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset {{ $paymentBadges[$paymentStatus][1] }}">
                                         {{ $paymentBadges[$paymentStatus][0] }}
                                     </span>
                                 @endisset
-                                <div class="ml-auto flex items-center gap-2">
-                                    @if($enrollment->payments->isNotEmpty())
+                                <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+                                    @if($transactions->isNotEmpty())
                                         <button type="button" @click="showPayments = !showPayments"
-                                            class="inline-flex items-center gap-1 px-3 h-8 rounded-lg text-xs font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 transition">
+                                            class="{{ $txButton }} text-gray-600 bg-gray-100 hover:bg-gray-200">
                                             <i class="bx bx-receipt text-base"></i>
-                                            {{ $enrollment->payments->count() }} {{ Str::plural('payment', $enrollment->payments->count()) }}
+                                            {{ $transactions->count() }} {{ Str::plural('transaction', $transactions->count()) }}
                                             <i class="bx bx-chevron-down transition" :class="showPayments && 'rotate-180'"></i>
                                         </button>
                                     @endif
                                     @if($canCollect && $dueAmount > 0)
-                                        <button type="button" wire:click="collectPayment({{ $enrollment->id }})"
-                                            class="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-700 transition shadow-sm">
+                                        <button type="button" wire:click="openTransaction({{ $enrollment->id }}, 'receipt')"
+                                            class="{{ $txButton }} text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm">
                                             <i class="bx bx-plus text-base"></i> Collect payment
+                                        </button>
+                                    @endif
+                                    @if($canCollect && ! $cancelled)
+                                        <button type="button" wire:click="openTransaction({{ $enrollment->id }}, 'course_fee')"
+                                            class="{{ $txButton }} text-indigo-700 bg-indigo-50 hover:bg-indigo-100">
+                                            <i class="bx bx-file text-base"></i> Add fee
+                                        </button>
+                                        @if($dueAmount > 0)
+                                            <button type="button" wire:click="openTransaction({{ $enrollment->id }}, 'discount')"
+                                                class="{{ $txButton }} text-violet-700 bg-violet-50 hover:bg-violet-100">
+                                                <i class="bx bx-purchase-tag text-base"></i> Give discount
+                                            </button>
+                                        @endif
+                                    @endif
+                                    @if($cancelled && $canCloseDue && $dueAmount > 0)
+                                        <button type="button" wire:click="openTransaction({{ $enrollment->id }}, 'enrollment_cancelled')"
+                                            class="{{ $txButton }} text-gray-700 bg-gray-100 hover:bg-gray-200">
+                                            <i class="bx bx-block text-base"></i> Close due
+                                        </button>
+                                    @endif
+                                    @if($cancelled && $canRefund && $dueAmount <= 0 && $enrollment->refundable() > 0)
+                                        <button type="button" wire:click="openTransaction({{ $enrollment->id }}, 'refund_request')"
+                                            class="{{ $txButton }} text-amber-700 bg-amber-50 hover:bg-amber-100">
+                                            <i class="bx bx-revision text-base"></i> Request refund
+                                        </button>
+                                    @endif
+                                    @if($canRefund && $refundPayable > 0)
+                                        <button type="button" wire:click="openTransaction({{ $enrollment->id }}, 'refund')"
+                                            class="{{ $txButton }} text-white bg-red-600 hover:bg-red-700 shadow-sm">
+                                            <i class="bx bx-undo text-base"></i> Pay refund
                                         </button>
                                     @endif
                                 </div>
                             </div>
 
                             @if($payable > 0)
-                                <div class="mt-3 h-1.5 rounded-full bg-gray-100 overflow-hidden">
-                                    <div class="h-full rounded-full bg-emerald-500" style="width: {{ min(100, round($paidAmount / $payable * 100)) }}%"></div>
+                                <div class="mt-3 h-1.5 rounded-full bg-gray-100 overflow-hidden flex">
+                                    <div class="h-full bg-emerald-500" style="width: {{ min(100, round($paidAmount / $payable * 100)) }}%"></div>
+                                    @if($closedAmount > 0)
+                                        <div class="h-full bg-gray-300" style="width: {{ min(100, round($closedAmount / $payable * 100)) }}%"></div>
+                                    @endif
                                 </div>
                             @endif
 
-                            @if($enrollment->payments->isNotEmpty())
-                                <div x-show="showPayments" x-transition x-cloak class="mt-3 rounded-xl border border-gray-100 overflow-hidden">
+                            @if($transactions->isNotEmpty())
+                                <div x-show="showPayments" x-transition x-cloak class="mt-3 rounded-xl border border-gray-100 overflow-x-auto">
                                     <table class="w-full text-sm">
                                         <thead class="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-400">
                                             <tr>
-                                                <th class="px-3 py-2 text-left font-medium">Receipt</th>
+                                                <th class="px-3 py-2 text-left font-medium">Trx no.</th>
+                                                <th class="px-3 py-2 text-left font-medium">Type</th>
                                                 <th class="px-3 py-2 text-left font-medium">Date</th>
                                                 <th class="px-3 py-2 text-left font-medium">Method</th>
                                                 <th class="px-3 py-2 text-right font-medium">Amount</th>
@@ -254,36 +311,48 @@
                                             </tr>
                                         </thead>
                                         <tbody class="divide-y divide-gray-100">
-                                            @foreach($enrollment->payments as $payment)
+                                            @foreach($transactions as $payment)
                                                 <tr wire:key="pay-{{ $payment->id }}">
                                                     <td class="px-3 py-2">
-                                                        <p class="font-mono text-xs text-gray-900">{{ $payment->receipt_no }}</p>
+                                                        <p class="font-mono text-xs text-gray-900">{{ $payment->trx_no }}</p>
                                                         @if($payment->receiver)<p class="text-[11px] text-gray-400">by {{ $payment->receiver->name }}</p>@endif
+                                                    </td>
+                                                    <td class="px-3 py-2">
+                                                        <span class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset whitespace-nowrap {{ $payment->type->badgeClasses() }}">
+                                                            <i class="bx {{ $payment->type->icon() }}"></i>{{ $payment->type->label() }}
+                                                        </span>
+                                                        <span class="ml-1 rounded px-1 py-0.5 text-[10px] font-semibold uppercase {{ $T::flowClasses($payment->flow) }}">{{ $payment->flow }}</span>
                                                     </td>
                                                     <td class="px-3 py-2 text-gray-600 whitespace-nowrap">{{ $payment->paid_on?->format('d M Y') }}</td>
                                                     <td class="px-3 py-2 text-gray-600">
-                                                        <span class="inline-flex items-center gap-1"><i class="bx {{ $payment->method->icon() }} text-gray-400"></i>{{ $payment->method->label() }}</span>
+                                                        @if($payment->method)
+                                                            <span class="inline-flex items-center gap-1"><i class="bx {{ $payment->method->icon() }} text-gray-400"></i>{{ $payment->method->label() }}</span>
+                                                        @else
+                                                            <span class="text-gray-300">—</span>
+                                                        @endif
                                                         @if($payment->reference)<p class="text-[11px] text-gray-400 font-mono">{{ $payment->reference }}</p>@endif
                                                         @if($payment->note)<p class="text-[11px] text-gray-400">{{ $payment->note }}</p>@endif
                                                     </td>
-                                                    <td class="px-3 py-2 text-right font-medium text-gray-900 whitespace-nowrap">{{ \App\Support\Money::format($payment->amount) }}</td>
+                                                    <td class="px-3 py-2 text-right font-medium whitespace-nowrap {{ $payment->flow === 'in' ? 'text-emerald-600' : ($payment->flow === 'out' ? 'text-red-600' : 'text-gray-900') }}">
+                                                        {{ $payment->flow === 'out' ? '−' : '' }}{{ \App\Support\Money::format($payment->amount) }}
+                                                    </td>
                                                     <td class="px-3 py-2">
                                                         <div class="flex items-center justify-end gap-0.5">
-                                                            <a href="{{ route('admin.payments.receipt', [$payment, 'preview' => 1]) }}" target="_blank" title="Print receipt"
+                                                            <a href="{{ route('admin.payments.receipt', [$payment, 'preview' => 1]) }}" target="_blank" title="Print voucher"
                                                                 class="w-7 h-7 inline-flex items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition">
                                                                 <i class="bx bx-printer text-base"></i>
                                                             </a>
-                                                            <a href="{{ route('admin.payments.receipt', $payment) }}" title="Download receipt"
+                                                            <a href="{{ route('admin.payments.receipt', $payment) }}" title="Download voucher"
                                                                 class="w-7 h-7 inline-flex items-center justify-center rounded-md text-emerald-600 hover:bg-emerald-50 transition">
                                                                 <i class="bx bx-download text-base"></i>
                                                             </a>
                                                             @if($canVoidPayment)
-                                                                <button type="button" title="Void payment"
+                                                                <button type="button" title="Void"
                                                                     @click="Swal.fire({
-                                                                        title: 'Void {{ $payment->receipt_no }}?',
-                                                                        text: '{{ \App\Support\Money::format($payment->amount) }} will become due again.',
+                                                                        title: @js('Void ' . $payment->trx_no . '?'),
+                                                                        text: @js($payment->type->label() . ' ' . \App\Support\Money::format($payment->amount) . '. ' . $payment->type->voidEffect()),
                                                                         icon: 'warning', showCancelButton: true,
-                                                                        confirmButtonColor: '#ef4444', confirmButtonText: 'Void payment'
+                                                                        confirmButtonColor: '#ef4444', confirmButtonText: 'Void'
                                                                     }).then(r => { if (r.isConfirmed) $wire.voidPayment({{ $payment->id }}) })"
                                                                     class="w-7 h-7 inline-flex items-center justify-center rounded-md text-gray-400 hover:bg-red-50 hover:text-red-500 transition">
                                                                     <i class="bx bx-x-circle text-base"></i>
@@ -427,7 +496,7 @@
                         @error('end_date') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
                     </div>
                 </div>
-                @if($canEditFee)
+                @if($canEditFee && ! $enrollmentId)
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="{{ $label }}">Course fee</label>
@@ -451,7 +520,47 @@
                             </button>
                         @endforeach
                     </div>
+                    @error('enrollment_status') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
                 </div>
+
+                {{-- Cancelling: keep or close the due, and an optional refund request --}}
+                @php
+                    $cancellingNow = $enrollment_status === 'cancelled' && ! $editingEnrollment?->isCancelled();
+                    $modalDue = $editingEnrollment ? $editingEnrollment->due() : max(0, (float) $fee - (float) $discount);
+                    $modalPaid = $editingEnrollment?->paid() ?? 0;
+                @endphp
+                @if($cancellingNow && $paymentsEnabled)
+                    <div class="rounded-xl border border-red-100 bg-red-50/40 p-4 space-y-3">
+                        <p class="text-sm font-medium text-gray-900 flex items-center gap-1.5"><i class="bx bx-error-circle text-red-500"></i> Cancelling this enrollment</p>
+                        @if($modalDue > 0)
+                            <div>
+                                <p class="text-xs text-gray-600 mb-2">{{ \App\Support\Money::format($modalDue) }} is still due. What happens to it?</p>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <label class="flex items-start gap-2 rounded-lg border bg-white p-3 cursor-pointer {{ $cancel_due === 'keep' ? 'border-indigo-400 ring-1 ring-indigo-400' : 'border-gray-200' }}">
+                                        <input type="radio" wire:model.live="cancel_due" value="keep" class="mt-0.5 text-indigo-600 focus:ring-indigo-500">
+                                        <span><span class="block text-sm font-medium text-gray-900">Keep due</span><span class="block text-xs text-gray-500">Collect it later, or close it then.</span></span>
+                                    </label>
+                                    @if($canCloseDue)
+                                        <label class="flex items-start gap-2 rounded-lg border bg-white p-3 cursor-pointer {{ $cancel_due === 'close' ? 'border-indigo-400 ring-1 ring-indigo-400' : 'border-gray-200' }}">
+                                            <input type="radio" wire:model.live="cancel_due" value="close" class="mt-0.5 text-indigo-600 focus:ring-indigo-500">
+                                            <span><span class="block text-sm font-medium text-gray-900">Close (due 0)</span><span class="block text-xs text-gray-500">Records an Enrollment Cancelled entry for the whole due.</span></span>
+                                        </label>
+                                    @endif
+                                </div>
+                                @error('cancel_due') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
+                            </div>
+                        @else
+                            <p class="text-xs text-gray-600">Nothing is due on this enrollment.</p>
+                        @endif
+                        @if($canRefund && $modalPaid > 0 && ($modalDue <= 0 || $cancel_due === 'close'))
+                            <div>
+                                <label class="{{ $label }}">Refund requested amount <span class="text-gray-400 font-normal">(optional, up to {{ \App\Support\Money::format($editingEnrollment->refundable()) }})</span></label>
+                                <input wire:model="refund_amount" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" class="{{ $input }}">
+                                @error('refund_amount') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
+                            </div>
+                        @endif
+                    </div>
+                @endif
 
                 <div class="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
                     <button @click="open = false" type="button"
@@ -465,18 +574,30 @@
             </form>
         </div>
     </div>
-    {{-- Payment modal --}}
-    @if($canCollect)
+    {{-- Transaction modal: receipt, fee, discount, close due, refund request, refund --}}
+    @if($canCollect || $canRefund)
+    @php
+        $tx = $txTypeEnum;
+        $txColor = match (true) {
+            $tx->isFee() => ['bg-indigo-100 text-indigo-600', 'bg-indigo-600 hover:bg-indigo-700'],
+            $tx === $T::DISCOUNT => ['bg-violet-100 text-violet-600', 'bg-violet-600 hover:bg-violet-700'],
+            $tx === $T::ENROLLMENT_CANCELLED => ['bg-gray-100 text-gray-600', 'bg-gray-700 hover:bg-gray-800'],
+            $tx === $T::REFUND_REQUEST => ['bg-amber-100 text-amber-600', 'bg-amber-600 hover:bg-amber-700'],
+            $tx === $T::REFUND => ['bg-red-100 text-red-600', 'bg-red-600 hover:bg-red-700'],
+            default => ['bg-emerald-100 text-emerald-600', 'bg-emerald-600 hover:bg-emerald-700'],
+        };
+        $refundSide = in_array($tx, [$T::REFUND_REQUEST, $T::REFUND], true);
+    @endphp
     <div x-cloak x-data="{ open: @entangle('paymentModal') }" x-show="open" x-transition.opacity
         @keydown.escape.window="open = false"
         class="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4" role="dialog">
         <div class="w-full max-w-lg max-h-[90vh] bg-white rounded-2xl shadow-2xl overflow-y-auto" @click.outside="open = false">
             <div class="flex items-center gap-3 px-6 py-4 border-b border-gray-100">
-                <div class="w-9 h-9 rounded-lg bg-emerald-100 flex items-center justify-center shrink-0">
-                    <i class="bx bx-wallet text-lg text-emerald-600"></i>
+                <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 {{ $txColor[0] }}">
+                    <i class="bx {{ $tx->icon() }} text-lg"></i>
                 </div>
                 <div class="flex-1 min-w-0">
-                    <h2 class="text-base font-semibold text-gray-900">Collect payment</h2>
+                    <h2 class="text-base font-semibold text-gray-900">{{ $tx->actionLabel() }}</h2>
                     <p class="text-xs text-gray-400 truncate">
                         {{ $profile->display_name }}
                         @if($paymentEnrollment) · {{ $paymentEnrollment->currentCertificates->first()?->course?->name ?? 'Enrollment #' . $paymentEnrollment->id }} @endif
@@ -490,58 +611,80 @@
             <form wire:submit.prevent="savePayment" class="px-6 py-5 space-y-4">
                 @if($paymentEnrollment)
                     <div class="grid grid-cols-3 gap-2 rounded-xl bg-gray-50 p-3 text-center">
-                        <div>
-                            <p class="text-[11px] uppercase tracking-wide text-gray-400">Fee</p>
-                            <p class="text-sm font-semibold text-gray-900">{{ \App\Support\Money::format($paymentEnrollment->payable()) }}</p>
-                        </div>
-                        <div>
-                            <p class="text-[11px] uppercase tracking-wide text-gray-400">Paid</p>
-                            <p class="text-sm font-semibold text-emerald-600">{{ \App\Support\Money::format($paymentEnrollment->paid()) }}</p>
-                        </div>
-                        <div>
-                            <p class="text-[11px] uppercase tracking-wide text-gray-400">Due</p>
-                            <p class="text-sm font-semibold text-red-600">{{ \App\Support\Money::format($paymentEnrollment->due()) }}</p>
-                        </div>
+                        @foreach($refundSide
+                            ? [['Paid', $paymentEnrollment->paid(), 'text-emerald-600'], ['Refund requested', $paymentEnrollment->refundRequested(), 'text-gray-900'], ['Refund payable', $paymentEnrollment->refundPayable(), 'text-amber-600']]
+                            : [['Fees', $paymentEnrollment->payable(), 'text-gray-900'], ['Paid', $paymentEnrollment->paid(), 'text-emerald-600'], ['Due', $paymentEnrollment->due(), 'text-red-600']]
+                            as [$sumLabel, $sumValue, $sumColor])
+                            <div>
+                                <p class="text-[11px] uppercase tracking-wide text-gray-400">{{ $sumLabel }}</p>
+                                <p class="text-sm font-semibold {{ $sumColor }}">{{ \App\Support\Money::format($sumValue) }}</p>
+                            </div>
+                        @endforeach
                     </div>
                 @endif
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                @if($tx->isFee())
                     <div>
-                        <label class="{{ $label }}">Amount <span class="text-red-500">*</span></label>
-                        <input wire:model="amount" type="number" step="0.01" min="0.01" inputmode="decimal" class="{{ $input }} text-base font-semibold" autofocus>
-                        @error('amount') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
+                        <label class="{{ $label }}">Fee type <span class="text-red-500">*</span></label>
+                        <select wire:model.live="txType" class="{{ $input }}">
+                            @foreach($feeTypes as $feeType)
+                                <option value="{{ $feeType->value }}">{{ $feeType->label() }}</option>
+                            @endforeach
+                        </select>
                     </div>
+                @endif
+
+                @if($tx === $T::ENROLLMENT_CANCELLED)
+                    <p class="rounded-lg bg-gray-50 border border-gray-200 px-3 py-2 text-xs text-gray-600">
+                        The whole due of <strong>{{ \App\Support\Money::format($paymentEnrollment?->due()) }}</strong> will be closed. It will no longer show as due.
+                    </p>
+                @endif
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    @if($tx !== $T::ENROLLMENT_CANCELLED)
+                        <div>
+                            <label class="{{ $label }}">Amount <span class="text-red-500">*</span></label>
+                            <input wire:model="amount" type="number" step="0.01" min="0.01" inputmode="decimal" class="{{ $input }} text-base font-semibold" autofocus>
+                            @error('amount') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
+                        </div>
+                    @endif
                     <div>
-                        <label class="{{ $label }}">Payment date <span class="text-red-500">*</span></label>
-                        <x-date-input wire:model="paid_on" placeholder="Payment date" />
+                        <label class="{{ $label }}">Date <span class="text-red-500">*</span></label>
+                        <x-date-input wire:model="paid_on" placeholder="Date" />
                         @error('paid_on') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
                     </div>
                 </div>
+                @if($tx === $T::ENROLLMENT_CANCELLED)
+                    @error('amount') <p class="text-xs text-red-500 -mt-2">{{ $message }}</p> @enderror
+                @endif
 
-                <div>
-                    <label class="{{ $label }}">Method</label>
-                    <div class="grid grid-cols-4 sm:grid-cols-7 gap-1 rounded-lg bg-gray-100 p-0.5">
-                        @foreach($paymentMethods as $m)
-                            <button type="button" wire:click="$set('method', '{{ $m->value }}')"
-                                class="px-1 py-1.5 text-xs font-medium rounded-md transition {{ $method === $m->value ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">
-                                {{ $m->label() }}
-                            </button>
-                        @endforeach
-                    </div>
-                    @error('method') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
-                </div>
-
-                @if(\App\Enums\Payment\Method::tryFrom($method)?->needsReference())
+                @if($tx->movesMoney())
                     <div>
-                        <label class="{{ $label }}">Transaction / reference no.</label>
-                        <input wire:model="reference" type="text" class="{{ $input }} font-mono" autocomplete="off" placeholder="e.g. TrxID or cheque number">
-                        @error('reference') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
+                        <label class="{{ $label }}">Method</label>
+                        <div class="grid grid-cols-4 sm:grid-cols-7 gap-1 rounded-lg bg-gray-100 p-0.5">
+                            @foreach($paymentMethods as $m)
+                                <button type="button" wire:click="$set('method', '{{ $m->value }}')"
+                                    class="px-1 py-1.5 text-xs font-medium rounded-md transition {{ $method === $m->value ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">
+                                    {{ $m->label() }}
+                                </button>
+                            @endforeach
+                        </div>
+                        @error('method') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
                     </div>
+
+                    @if(\App\Enums\Payment\Method::tryFrom($method)?->needsReference())
+                        <div>
+                            <label class="{{ $label }}">Transaction / reference no.</label>
+                            <input wire:model="reference" type="text" class="{{ $input }} font-mono" autocomplete="off" placeholder="e.g. TrxID or cheque number">
+                            @error('reference') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
+                        </div>
+                    @endif
                 @endif
 
                 <div>
                     <label class="{{ $label }}">Note</label>
-                    <input wire:model="note" type="text" class="{{ $input }}" autocomplete="off" placeholder="Optional, e.g. 2nd instalment">
+                    <input wire:model="note" type="text" class="{{ $input }}" autocomplete="off"
+                        placeholder="{{ $tx->isFee() ? 'Optional, e.g. certificate re-issue' : ($tx === $T::RECEIPT ? 'Optional, e.g. 2nd instalment' : 'Optional, e.g. the reason') }}">
                     @error('note') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
                 </div>
 
@@ -549,9 +692,9 @@
                     <button @click="open = false" type="button"
                         class="px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition">Cancel</button>
                     <button type="submit" wire:loading.attr="disabled" wire:target="savePayment"
-                        class="px-5 py-2 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition inline-flex items-center gap-2 disabled:opacity-60">
+                        class="px-5 py-2 text-sm font-medium text-white rounded-lg transition inline-flex items-center gap-2 disabled:opacity-60 {{ $txColor[1] }}">
                         <i class="bx bx-loader-alt animate-spin" wire:loading wire:target="savePayment"></i>
-                        Collect payment
+                        {{ $tx->isFee() ? 'Add ' . Str::lower($tx->label()) : $tx->actionLabel() }}
                     </button>
                 </div>
             </form>
