@@ -70,7 +70,7 @@
 
 
   .vp-kv { display: grid; grid-template-columns: max-content 1fr max-content 1fr; gap: 1px; background: #94a3b8; border: 1px solid #94a3b8; }
-  .vp-kv > div { padding: 7px 12px; font-size: 14px; background: #fff; word-break: break-word; }
+  .vp-kv > div { padding: 7px 12px; font-size: 14px; background: #fff; }
   .vp-kv .k { font-weight: 700; color: #0f172a; background: #eff6ff; }
   .vp-kv .v { color: #1f2937; }
   .vp-kv .v.full { grid-column: span 3; }
