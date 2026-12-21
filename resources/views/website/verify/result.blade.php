@@ -41,11 +41,17 @@
   .vp-status { display: flex; align-items: center; gap: 16px; margin: 22px 0; padding: 16px 20px; border-radius: 14px; background: #eff6ff; border: 1px solid #bfdbfe; }
   .vp-tick { flex-shrink: 0; width: 60px; height: 60px; border-radius: 50%; background: #1d4ed8; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 6px #dbeafe; }
   .vp-tick svg { width: 34px; height: 34px; }
-  .vp-status-text { flex: 1; min-width: 0; }
+  .vp-status.is-verified { display: grid; grid-template-columns: auto auto 1fr; grid-template-areas: "photo badge title" "photo badge desc"; column-gap: 16px; row-gap: 2px; align-items: center; }
+  .vp-status.is-verified.no-photo { grid-template-columns: auto 1fr; grid-template-areas: "badge title" "badge desc"; }
+  .vp-status.is-verified .vp-photo-box { grid-area: photo; }
+  .vp-status.is-verified .vp-verified { grid-area: badge; }
+  .vp-status-title { grid-area: title; align-self: end; }
+  .vp-status-desc { grid-area: desc; align-self: start; }
+  .vp-status h2, .vp-status p, .vp-validity, .vp-foot { font-family: "Poppins", sans-serif; }
   .vp-photo-box { flex-shrink: 0; padding-right: 16px; border-right: 1px solid #bfdbfe; }
   .vp-verified { flex-shrink: 0; width: 64px; height: 64px; }
   .vp-verified svg { width: 100%; height: 100%; display: block; }
-  .vp-status h2 { font-size: 21px; font-weight: 700; color: #1877F2; margin: 0 0 2px; }
+  .vp-status h2 { font-size: 21px; font-weight: 700; color: #1877F2; margin: 0; line-height: 1.3; }
   .vp-status p { font-size: 16px; color: #334155; }
   .vp-status.is-failed { background: #fef2f2; border-color: #fecaca; }
   .vp-status.is-failed .vp-tick { background: #dc2626; box-shadow: 0 0 0 6px #fee2e2; }
@@ -90,6 +96,10 @@
     .vp-tick svg { width: 26px; height: 26px; }
     .vp-status h2 { font-size: 17px; }
     .vp-status p { font-size: 14px; }
+    .vp-status.is-verified { grid-template-areas: "photo badge title" "desc desc desc"; row-gap: 12px; }
+    .vp-status.is-verified.no-photo { grid-template-areas: "badge title" "desc desc"; }
+    .vp-status-title { align-self: center; }
+    .vp-status-desc { padding-top: 10px; border-top: 1px solid #bfdbfe; }
     .vp-photo-box { padding-right: 12px; }
     .vp-photo { width: 64px; height: 76px; border-width: 2px; }
     .vp-verified { width: 42px; height: 42px; }
@@ -178,17 +188,15 @@
 
       @if ($found)
         {{-- Verified --}}
-        <div class="vp-status">
+        <div class="vp-status is-verified {{ $photo ? '' : 'no-photo' }}">
           @if ($photo)
             <div class="vp-photo-box">
               <div class="vp-photo" role="img" aria-label="Student photo" style="background-image: url('{{ $photo }}')"></div>
             </div>
           @endif
           <div class="vp-verified"><svg viewBox="-1 -1 26 26" aria-hidden="true"><path fill="#1877F2" d="M12.00 1.60Q15.35 -0.52 17.20 2.99Q21.16 2.84 21.01 6.80Q24.52 8.65 22.40 12.00Q24.52 15.35 21.01 17.20Q21.16 21.16 17.20 21.01Q15.35 24.52 12.00 22.40Q8.65 24.52 6.80 21.01Q2.84 21.16 2.99 17.20Q-0.52 15.35 1.60 12.00Q-0.52 8.65 2.99 6.80Q2.84 2.84 6.80 2.99Q8.65 -0.52 12.00 1.60Z"/><path d="M7.6 12.3l3.1 3.1 5.9-6.2" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <div class="vp-status-text">
-            <h2>Verification Successful</h2>
-            <p>This certificate is genuine and registered in the records of {{ $instituteName }}.</p>
-          </div>
+          <h2 class="vp-status-title">Verification Successful</h2>
+          <p class="vp-status-desc">This certificate is genuine and registered in the records of {{ $instituteName }}.</p>
         </div>
 
         {{-- All details in one table: label | value | label | value --}}
