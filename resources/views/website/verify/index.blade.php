@@ -63,12 +63,6 @@
     <h2 class="mb-3 text-center text-primary text">Verify Your Certificate</h2>
     <form class="verify-form" action="{{ route('verify.result') }}" method="GET">
         <div class="mb-3">
-            <input name="reg" type="text" placeholder="Registation Number" class="form-control roll" id="verifing-reg">
-        </div>
-        <div class="mb-3">
-            <input name="roll" type="text" placeholder="Roll Number" class="form-control" id="verifing-roll">
-        </div>
-        <div class="mb-3">
             <select name="type" class="form-control" id="verifing-type" required>
                 <option value="" selected disabled>Select Certificate</option>
                 @foreach ($types as $type)
@@ -76,7 +70,44 @@
                 @endforeach
             </select>
         </div>
+        {{-- Test / course certificates: registration + roll number --}}
+        <div class="mb-3 by-reg-roll">
+            <input name="reg" type="text" placeholder="Registation Number" class="form-control roll" id="verifing-reg">
+        </div>
+        <div class="mb-3 by-reg-roll">
+            <input name="roll" type="text" placeholder="Roll Number" class="form-control" id="verifing-roll">
+        </div>
+        {{-- Welder certificate: passport number only --}}
+        <div class="mb-3 by-passport" style="display:none">
+            <input name="passport" type="text" placeholder="Passport Number" class="form-control" id="verifing-passport" disabled>
+        </div>
         <button type="submit" class=" rounded btn btn-primary verify">Verify</button>
     </form>
 </div>
+
+<script>
+    (function () {
+        var type = document.getElementById('verifing-type');
+
+        // Shows the fields the chosen certificate needs; hidden ones are
+        // disabled so they are neither required nor sent.
+        function toggle() {
+            var welder = type.value === @json(\App\Enums\Certificate\Type::WELDER->value);
+
+            document.querySelectorAll('.by-reg-roll').forEach(function (box) {
+                box.style.display = welder ? 'none' : '';
+                box.querySelector('input').disabled = welder;
+                box.querySelector('input').required = !welder;
+            });
+            document.querySelectorAll('.by-passport').forEach(function (box) {
+                box.style.display = welder ? '' : 'none';
+                box.querySelector('input').disabled = !welder;
+                box.querySelector('input').required = welder;
+            });
+        }
+
+        type.addEventListener('change', toggle);
+        toggle();
+    })();
+</script>
 @endsection

@@ -18,23 +18,32 @@ class VerifyController extends Controller
         return view('website.verify.index', ['types' => Type::cases()]);
     }
 
-    /** Looks a student up by registration + roll number + certificate type (GET ?reg=…&roll=…&type=…). */
+    /**
+     * Looks a student up by certificate type and:
+     *   welder certificate      passport number          (GET ?type=welder&passport=…)
+     *   any other certificate   registration + roll no.  (GET ?reg=…&roll=…&type=…)
+     */
     public function result(Request $request): View
     {
         $reg = trim((string) $request->query('reg'));
         $roll = trim((string) $request->query('roll'));
+        $passport = trim((string) $request->query('passport'));
         // No type given (old links): any certificate, the test one first.
         $type = Type::tryFrom((string) $request->query('type'));
+        $byPassport = $type === Type::WELDER;
 
         $enrollment = null;
         $certificate = null;
 
-        if ($reg !== '' && $roll !== '') {
+        if ($byPassport ? $passport !== '' : ($reg !== '' && $roll !== '')) {
             $certificates = fn ($q) => $q->current()->verifiable()->when($type, fn ($q) => $q->ofType($type));
 
             $enrollment = StudentEnrollment::query()
-                ->where('reg_no', $reg)
-                ->where('roll_no', $roll)
+                ->when(
+                    $byPassport,
+                    fn ($q) => $q->whereHas('student', fn ($s) => $s->where('passport_number', $passport)),
+                    fn ($q) => $q->where('reg_no', $reg)->where('roll_no', $roll),
+                )
                 ->where('status', '!=', EnrollmentStatus::CANCELLED->value)
                 ->whereHas('certificates', $certificates)
                 ->with([
