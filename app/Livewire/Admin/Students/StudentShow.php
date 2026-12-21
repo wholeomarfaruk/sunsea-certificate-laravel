@@ -233,18 +233,31 @@ class StudentShow extends Component
         return $this->enrollment_status === EnrollmentStatus::CANCELLED->value;
     }
 
+    /**
+     * Soft-deletes the enrollment with its transactions and certificates, so
+     * they leave dues, reports and verification but stay in the database.
+     */
     public function deleteEnrollment(int $id): void
     {
-        abort_unless(auth()->user()->can('student.edit'), 403);
+        abort_unless(auth()->user()->can('enrollment.delete'), 403);
 
         $enrollment = $this->findEnrollment($id);
-        if ($enrollment->certificates()->exists() || $enrollment->transactions()->exists()) {
-            $this->dispatch('toast', ['type' => 'error', 'message' => 'This enrollment has certificates or payments and cannot be deleted.']);
 
-            return;
+        DB::transaction(function () use ($enrollment) {
+            $enrollment->transactions()->get()->each->delete();
+            $enrollment->certificates()->get()->each->delete();
+            $enrollment->delete();
+        });
+
+        if ($this->paymentEnrollmentId === $id) {
+            $this->paymentModal = false;
+            $this->resetPaymentForm();
+        }
+        if ($this->enrollmentId === $id) {
+            $this->enrollmentModal = false;
+            $this->resetEnrollmentForm();
         }
 
-        $enrollment->delete();
         $this->dispatch('toast', ['type' => 'success', 'message' => 'Enrollment deleted']);
     }
 

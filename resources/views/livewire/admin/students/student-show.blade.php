@@ -157,17 +157,25 @@
                                     class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:bg-indigo-50 hover:text-indigo-600 transition">
                                     <i class="bx bx-edit text-lg"></i>
                                 </button>
-                                @if($enrollment->certificates_count === 0 && $enrollment->transactions->isEmpty())
-                                    <button type="button" title="Delete enrollment"
-                                        @click="Swal.fire({
-                                            title: 'Delete enrollment?', icon: 'warning', showCancelButton: true,
-                                            confirmButtonColor: '#ef4444', confirmButtonText: 'Delete'
-                                        }).then(r => { if (r.isConfirmed) $wire.deleteEnrollment({{ $enrollment->id }}) })"
-                                        class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 transition">
-                                        <i class="bx bx-trash text-lg"></i>
-                                    </button>
-                                @endif
                             @endif
+                            @can('enrollment.delete')
+                                @php
+                                    $linked = array_filter([
+                                        $enrollment->certificates_count ? $enrollment->certificates_count . ' certificate(s)' : null,
+                                        $enrollment->transactions->count() ? $enrollment->transactions->count() . ' transaction(s)' : null,
+                                    ]);
+                                @endphp
+                                <button type="button" title="Delete enrollment"
+                                    @click="Swal.fire({
+                                        title: 'Delete enrollment?',
+                                        text: @js($linked ? 'Its ' . implode(' and ', $linked) . ' will be deleted too. They will leave dues, reports and certificate verification.' : 'This enrollment will be deleted.'),
+                                        icon: 'warning', showCancelButton: true,
+                                        confirmButtonColor: '#ef4444', confirmButtonText: 'Delete'
+                                    }).then(r => { if (r.isConfirmed) $wire.deleteEnrollment({{ $enrollment->id }}) })"
+                                    class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 transition">
+                                    <i class="bx bx-trash text-lg"></i>
+                                </button>
+                            @endcan
                         </div>
                     </div>
 

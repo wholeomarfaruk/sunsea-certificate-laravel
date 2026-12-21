@@ -127,6 +127,9 @@ class PermissionSeeder extends Seeder
             //enrollment refunds (refund request + refund payment)
             ['id' => 71, 'name' => 'payment.refund'],
 
+            //enrollments (deleting one also deletes its transactions and certificates)
+            ['id' => 72, 'name' => 'enrollment.delete'],
+
         ];
         foreach ($permissions as $permission) {
             // Permission::create(['name' => $permission]);
