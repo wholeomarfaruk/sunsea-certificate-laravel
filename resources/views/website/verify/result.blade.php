@@ -7,9 +7,13 @@
   @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
 
   body { background: #eef2f7; }
-  .vp, .vp * { box-sizing: border-box; }
+  /* Also on .vp-sheet: html2pdf copies the sheet outside .vp. */
+  .vp, .vp *, .vp-sheet, .vp-sheet * { box-sizing: border-box; }
+  .vp *, .vp-sheet, .vp-sheet * { font-family: "Poppins", sans-serif; }
+  /* html2pdf centres its copy; keep it at the left so the crop matches. */
+  .html2pdf__container { margin: 0 !important; }
   .vp { font-family: "Poppins", sans-serif; color: #1f2937; padding: 24px 12px 32px; }
-  .vp p { margin: 0; color: inherit; }
+  .vp p, .vp-sheet p { margin: 0; color: inherit; }
 
   /* Action bar */
   .vp-actions { max-width: 840px; margin: 0 auto 14px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
@@ -25,7 +29,7 @@
   .vp-btn-light:hover { background: #f8fafc; }
 
   /* The sheet (what is downloaded) */
-  .vp-sheet { position: relative; max-width: 840px; margin: 0 auto; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 12px 40px rgba(15, 23, 42, .12); }
+  .vp-sheet { color: #1f2937; position: relative; max-width: 840px; margin: 0 auto; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 12px 40px rgba(15, 23, 42, .12); }
   .vp-sheet::before { content: ""; display: block; height: 8px; background: linear-gradient(90deg, #1d4ed8, #0ea5e9); }
   .vp-watermark { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 0; }
   .vp-watermark img { width: 55%; max-width: 380px; opacity: .05; }
@@ -84,31 +88,31 @@
   .vp-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 22px; padding-top: 14px; border-top: 1px dashed #cbd5e1; font-size: 11.5px; color: #64748b; }
 
   @media (max-width: 640px) {
-    .vp { padding: 12px 8px 24px; }
-    .vp-inner { padding: 18px 16px; }
-    .vp-head { grid-template-columns: 56px 1fr 56px; gap: 10px; }
-    .vp-logo { height: 56px; }
-    .vp-head img { max-width: 56px; max-height: 56px; }
-    .vp-head-text h1 { font-size: 15px; }
-    .vp-head-text p { font-size: 11px; }
-    .vp-status { padding: 14px; gap: 12px; }
-    .vp-tick { width: 46px; height: 46px; }
-    .vp-tick svg { width: 26px; height: 26px; }
-    .vp-status h2 { font-size: 17px; }
-    .vp-status p { font-size: 14px; }
-    .vp-status.is-verified { grid-template-areas: "photo badge title" "desc desc desc"; row-gap: 12px; }
-    .vp-status.is-verified.no-photo { grid-template-areas: "badge title" "desc desc"; }
-    .vp-status-title { align-self: center; }
-    .vp-status-desc { padding-top: 10px; border-top: 1px solid #bfdbfe; }
-    .vp-photo-box { padding-right: 12px; }
-    .vp-photo { width: 64px; height: 76px; border-width: 2px; }
-    .vp-verified { width: 42px; height: 42px; }
-    .vp-kv { grid-template-columns: max-content 1fr; }
-    .vp-kv > div { font-size: 13px; padding: 7px 10px; }
-    .vp-kv .v.full { grid-column: auto; }
-    .vp-marks { font-size: 12px; }
-    .vp-buttons { width: 100%; }
-    .vp-buttons .vp-btn { flex: 1; justify-content: center; }
+    html:not(.vp-pdf) .vp { padding: 12px 8px 24px; }
+    html:not(.vp-pdf) .vp-inner { padding: 18px 16px; }
+    html:not(.vp-pdf) .vp-head { grid-template-columns: 56px 1fr 56px; gap: 10px; }
+    html:not(.vp-pdf) .vp-logo { height: 56px; }
+    html:not(.vp-pdf) .vp-head img { max-width: 56px; max-height: 56px; }
+    html:not(.vp-pdf) .vp-head-text h1 { font-size: 15px; }
+    html:not(.vp-pdf) .vp-head-text p { font-size: 11px; }
+    html:not(.vp-pdf) .vp-status { padding: 14px; gap: 12px; }
+    html:not(.vp-pdf) .vp-tick { width: 46px; height: 46px; }
+    html:not(.vp-pdf) .vp-tick svg { width: 26px; height: 26px; }
+    html:not(.vp-pdf) .vp-status h2 { font-size: 17px; }
+    html:not(.vp-pdf) .vp-status p { font-size: 14px; }
+    html:not(.vp-pdf) .vp-status.is-verified { grid-template-areas: "photo badge title" "desc desc desc"; row-gap: 12px; }
+    html:not(.vp-pdf) .vp-status.is-verified.no-photo { grid-template-areas: "badge title" "desc desc"; }
+    html:not(.vp-pdf) .vp-status-title { align-self: center; }
+    html:not(.vp-pdf) .vp-status-desc { padding-top: 10px; border-top: 1px solid #bfdbfe; }
+    html:not(.vp-pdf) .vp-photo-box { padding-right: 12px; }
+    html:not(.vp-pdf) .vp-photo { width: 64px; height: 76px; border-width: 2px; }
+    html:not(.vp-pdf) .vp-verified { width: 42px; height: 42px; }
+    html:not(.vp-pdf) .vp-kv { grid-template-columns: max-content 1fr; }
+    html:not(.vp-pdf) .vp-kv > div { font-size: 13px; padding: 7px 10px; }
+    html:not(.vp-pdf) .vp-kv .v.full { grid-column: auto; }
+    html:not(.vp-pdf) .vp-marks { font-size: 12px; }
+    html:not(.vp-pdf) .vp-buttons { width: 100%; }
+    html:not(.vp-pdf) .vp-buttons .vp-btn { flex: 1; justify-content: center; }
   }
 
   @media print {
@@ -334,20 +338,22 @@
 
       button.disabled = true;
       label.textContent = 'Preparing…';
+      document.documentElement.classList.add('vp-pdf');
+      var done = function () {
+        document.documentElement.classList.remove('vp-pdf');
+        button.disabled = false;
+        label.textContent = 'Download PDF';
+      };
       html2pdf().set({
         margin: [6, 6, 6, 6],
         filename: button.dataset.file,
         image: { type: 'jpeg', quality: 0.95 },
         // Render at desktop width so phones get the same A4 layout.
-        html2canvas: { scale: 2, useCORS: true, windowWidth: 900 },
+        html2canvas: { scale: 2, useCORS: true, windowWidth: 900, scrollX: 0, scrollY: 0 },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
         pagebreak: { mode: ['avoid-all', 'css'] },
-      }).from(document.getElementById('vp-sheet')).save().then(function () {
-        button.disabled = false;
-        label.textContent = 'Download PDF';
-      }, function () {
-        button.disabled = false;
-        label.textContent = 'Download PDF';
+      }).from(document.getElementById('vp-sheet')).save().then(done, function () {
+        done();
         window.print();
       });
     });
