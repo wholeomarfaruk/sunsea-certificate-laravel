@@ -6,6 +6,7 @@ use App\Enums\Certificate\Type;
 use App\Enums\Payment\Method;
 use App\Enums\Payment\TransactionType as T;
 use App\Enums\Student\EnrollmentStatus;
+use App\Models\Course;
 use App\Models\EnrollmentPayment;
 use App\Models\Institute;
 use App\Models\Profile;
@@ -39,6 +40,8 @@ class StudentShow extends Component
     public ?int $enrollmentId = null;
 
     public string $institute_id = '';
+
+    public string $course_id = '';
 
     public string $serial_no = '';
 
@@ -99,6 +102,9 @@ class StudentShow extends Component
         $this->institute_id = (string) (Institute::where('is_active', true)->count() === 1
             ? Institute::where('is_active', true)->value('id')
             : '');
+        $this->course_id = (string) (Course::where('is_active', true)->count() === 1
+            ? Course::where('is_active', true)->value('id')
+            : '');
         $this->enrollmentModal = true;
     }
 
@@ -110,6 +116,7 @@ class StudentShow extends Component
         $this->resetEnrollmentForm();
         $this->enrollmentId = $enrollment->id;
         $this->institute_id = (string) $enrollment->institute_id;
+        $this->course_id = (string) $enrollment->course_id;
         $this->serial_no = (string) $enrollment->serial_no;
         $this->roll_no = (string) $enrollment->roll_no;
         $this->reg_no = (string) $enrollment->reg_no;
@@ -130,6 +137,10 @@ class StudentShow extends Component
 
         $validated = $this->validate([
             'institute_id' => ['nullable', 'integer', 'exists:institutes,id'],
+            // A deleted course can't be picked, but an enrollment may keep the one it has.
+            'course_id' => ['nullable', 'integer', (string) $existing?->course_id === $this->course_id
+                ? Rule::exists('courses', 'id')
+                : Rule::exists('courses', 'id')->whereNull('deleted_at')],
             'serial_no' => ['nullable', 'string', 'max:255'],
             'roll_no' => ['nullable', 'string', 'max:255'],
             'reg_no' => ['nullable', 'string', 'max:255'],
@@ -148,6 +159,7 @@ class StudentShow extends Component
             'discount.lte' => 'The discount cannot be more than the course fee.',
         ], [
             'institute_id' => 'institute',
+            'course_id' => 'course',
             'serial_no' => 'serial number',
             'roll_no' => 'roll number',
             'reg_no' => 'registration number',
@@ -164,6 +176,7 @@ class StudentShow extends Component
 
         $data = [
             'institute_id' => $validated['institute_id'] ?: null,
+            'course_id' => $validated['course_id'] ?: null,
             'serial_no' => trim($this->serial_no) ?: null,
             'roll_no' => trim($this->roll_no) ?: null,
             'reg_no' => trim($this->reg_no) ?: null,
@@ -320,7 +333,7 @@ class StudentShow extends Component
 
     protected function resetEnrollmentForm(): void
     {
-        $this->reset(['enrollmentId', 'institute_id', 'serial_no', 'roll_no', 'reg_no', 'start_date', 'end_date', 'enrollment_status', 'fee', 'discount', 'cancel_due', 'refund_amount']);
+        $this->reset(['enrollmentId', 'institute_id', 'course_id', 'serial_no', 'roll_no', 'reg_no', 'start_date', 'end_date', 'enrollment_status', 'fee', 'discount', 'cancel_due', 'refund_amount']);
         $this->resetValidation();
     }
 
@@ -332,7 +345,7 @@ class StudentShow extends Component
         $enrollments = $student
             ? $student->enrollments()
                 ->with([
-                    'institute', 'currentCertificates.course', 'currentCertificates.template',
+                    'institute', 'course', 'currentCertificates.course', 'currentCertificates.template',
                     'transactions' => fn ($q) => $q->with('receiver:id,name')->orderByDesc('paid_on')->orderByDesc('id'),
                 ])
                 ->withCount('certificates')
@@ -348,6 +361,11 @@ class StudentShow extends Component
                 ->where(fn ($q) => $q->where('is_active', true)->orWhere('id', (int) $this->institute_id))
                 ->orderBy('name')
                 ->get(['id', 'name', 'code']),
+            'courses' => Course::withTrashed()
+                ->where(fn ($q) => $q->where(fn ($q) => $q->where('is_active', true)->whereNull('deleted_at'))->orWhere('id', (int) $this->course_id))
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'name']),
             'enrollmentStatuses' => EnrollmentStatus::cases(),
             'certificateTypes' => Type::cases(),
             'paymentMethods' => Method::cases(),

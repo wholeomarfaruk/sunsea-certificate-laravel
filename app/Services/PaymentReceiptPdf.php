@@ -48,7 +48,7 @@ class PaymentReceiptPdf
             $this->header($payment);
 
             // Who paid, for what.
-            $course = $enrollment?->currentCertificates->first()?->course?->name;
+            $course = $enrollment?->course?->name ?? $enrollment?->currentCertificates->first()?->course?->name;
             $this->rows([
                 [match ($payment->type) {
                     T::RECEIPT => 'Received from',

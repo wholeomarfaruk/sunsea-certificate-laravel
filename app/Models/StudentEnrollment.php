@@ -20,6 +20,7 @@ class StudentEnrollment extends Model
     protected $fillable = [
         'student_profile_id',
         'institute_id',
+        'course_id',
         'serial_no',
         'roll_no',
         'reg_no',
@@ -69,6 +70,11 @@ class StudentEnrollment extends Model
     public function institute()
     {
         return $this->belongsTo(Institute::class);
+    }
+
+    public function course()
+    {
+        return $this->belongsTo(Course::class)->withTrashed();
     }
 
     /** All certificate versions. */

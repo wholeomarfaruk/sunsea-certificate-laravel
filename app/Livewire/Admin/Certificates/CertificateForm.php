@@ -77,9 +77,14 @@ class CertificateForm extends Component
         return null;
     }
 
-    /** Course of the enrollment's other certificates, or the only course offering this type. */
+    /** The enrollment's course, else that of its other certificates, else the only course offering this type. */
     protected function guessCourseId(): ?int
     {
+        $fromEnrollment = $this->enrollment->course_id;
+        if ($fromEnrollment && $this->courses->contains('id', $fromEnrollment)) {
+            return $fromEnrollment;
+        }
+
         $fromSiblings = $this->enrollment->certificates()->whereNotNull('course_id')->value('course_id');
 
         if ($fromSiblings && $this->courses->contains('id', $fromSiblings)) {

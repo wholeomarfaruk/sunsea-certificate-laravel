@@ -126,7 +126,7 @@
                         <div class="flex-1 min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
                                 <p class="text-sm font-semibold text-gray-900">
-                                    {{ $enrollment->currentCertificates->first()?->course?->name ?? 'Enrollment #' . $enrollment->id }}
+                                    {{ $enrollment->course?->name ?? $enrollment->currentCertificates->first()?->course?->name ?? 'Enrollment #' . $enrollment->id }}
                                 </p>
                                 <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset {{ $enrollment->status?->badgeClasses() }}">
                                     {{ $enrollment->status?->label() }}
@@ -452,6 +452,23 @@
 
             <form wire:submit.prevent="saveEnrollment" class="px-6 py-5 space-y-4">
                 <div>
+                    <label class="{{ $label }}">Course</label>
+                    <x-searchable-select
+                        wire:key="enrollment-course-{{ $enrollmentId ?? 'new' }}-{{ $courses->count() }}"
+                        field="course_id"
+                        :options="$courses->pluck('name', 'id')"
+                        placeholder="— Select course —"
+                        searchPlaceholder="Search courses…"
+                    />
+                    @error('course_id') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
+                    @if($courses->isEmpty())
+                        <p class="text-xs text-gray-400 mt-1">
+                            No courses yet.
+                            @can('course.manage') <a href="{{ route('admin.courses') }}" class="text-indigo-600 hover:underline">Add one</a>. @endcan
+                        </p>
+                    @endif
+                </div>
+                <div>
                     <label class="{{ $label }}">Institute</label>
                     <select wire:model="institute_id" class="{{ $input }}">
                         <option value="">— No institute —</option>
@@ -600,7 +617,7 @@
                     <h2 class="text-base font-semibold text-gray-900">{{ $tx->actionLabel() }}</h2>
                     <p class="text-xs text-gray-400 truncate">
                         {{ $profile->display_name }}
-                        @if($paymentEnrollment) · {{ $paymentEnrollment->currentCertificates->first()?->course?->name ?? 'Enrollment #' . $paymentEnrollment->id }} @endif
+                        @if($paymentEnrollment) · {{ $paymentEnrollment->course?->name ?? $paymentEnrollment->currentCertificates->first()?->course?->name ?? 'Enrollment #' . $paymentEnrollment->id }} @endif
                     </p>
                 </div>
                 <button @click="open = false" type="button" class="w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 transition">
